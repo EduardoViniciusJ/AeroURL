@@ -6,6 +6,11 @@
 
   <ItemGroup>
     <PackageReference Include="Sqids" Version="3.2.1" />
+    <PackageReference Include="StackExchange.Redis" Version="3.4.35" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Cache\Scripts\raise-counter.lua" LogicalName="raise-counter.lua" />
   </ItemGroup>
 
   <PropertyGroup>
