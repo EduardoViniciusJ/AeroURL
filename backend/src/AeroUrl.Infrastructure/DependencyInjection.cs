@@ -1,3 +1,4 @@
+using AeroUrl.Core.Features.UrlShortening;
 using AeroUrl.Infrastructure.Persistence;
 
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,9 @@ namespace AeroUrl.Infrastructure
             }
 
             services.AddDbContext<AeroUrlDbContext>(options => options.UseNpgsql(connectionString));
+
+            // Scoped: one instance per request, the same lifetime as the DbContext.
+            services.AddScoped<IShortUrlRepository, ShortUrlRepository>();
 
             return services;
         }
