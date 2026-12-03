@@ -17,16 +17,20 @@ namespace AeroUrl.Application.Features.UrlShortening
 
         private readonly TimeProvider _timeProvider;
 
+        private readonly ShortenUrlOptions _options;
+
         public ShortenUrlUseCase(
             IIdGenerator idGenerator,
             IShortCodeEncoder encoder,
             IShortUrlRepository repository,
-            TimeProvider timeProvider)
+            TimeProvider timeProvider,
+            ShortenUrlOptions options)
         {
             _idGenerator = idGenerator;
             _encoder = encoder;
             _repository = repository;
             _timeProvider = timeProvider;
+            _options = options;
         }
 
         public async Task<ShortenUrlResult> ExecuteAsync(string url)
@@ -35,6 +39,12 @@ namespace AeroUrl.Application.Features.UrlShortening
             string cleanUrl = url?.Trim() ?? string.Empty;
 
             UrlError error = UrlRules.Validate(cleanUrl);
+
+            if (error == UrlError.None && IsOwnDomain(cleanUrl))
+            {
+                // A short link to the shortener itself would redirect in a loop.
+                error = UrlError.OwnDomain;
+            }
 
             if (error != UrlError.None)
             {
@@ -66,6 +76,16 @@ namespace AeroUrl.Application.Features.UrlShortening
             await _repository.AddAsync(shortUrl);
 
             return ShortenUrlResult.Success(shortUrl);
+        }
+
+        private bool IsOwnDomain(string url)
+        {
+            // Validate already confirmed the URL is absolute.
+            string host = new Uri(url).DnsSafeHost.TrimEnd('.');
+            string publicHost = _options.PublicHost;
+
+            return host.Equals(publicHost, StringComparison.OrdinalIgnoreCase)
+                || host.EndsWith("." + publicHost, StringComparison.OrdinalIgnoreCase);
         }
 
         private async Task RecoverCounterAsync()

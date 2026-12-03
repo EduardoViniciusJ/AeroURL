@@ -75,6 +75,25 @@ namespace AeroUrl.IntegrationTests.Persistence
         }
 
         [Fact]
+        public async Task Add_AfterDuplicate_SameRepositorySavesNextLink()
+        {
+            await AddAsync(new ShortUrl(1, "first1", "https://example.com/1", CreatedAt));
+
+            // Same context for both saves, as in one Api request (recovery B).
+            using (AeroUrlDbContext context = _fixture.CreateContext())
+            {
+                ShortUrlRepository repository = new ShortUrlRepository(context);
+
+                await Assert.ThrowsAsync<DuplicateShortCodeException>(
+                    () => repository.AddAsync(new ShortUrl(1, "first1", "https://example.com/again", CreatedAt)));
+
+                await repository.AddAsync(new ShortUrl(2, "second", "https://example.com/2", CreatedAt));
+            }
+
+            Assert.NotNull(await GetByShortCodeAsync("second"));
+        }
+
+        [Fact]
         public async Task GetMaxId_EmptyTable_ReturnsZero()
         {
             long maxId = await GetMaxIdAsync();

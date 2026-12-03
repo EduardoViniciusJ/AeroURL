@@ -9,6 +9,7 @@ namespace AeroUrl.Domain.Rules
         NotAbsolute,
         UnsupportedScheme,
         HasCredentials,
-        LocalAddress
+        LocalAddress,
+        OwnDomain
     }
 }
