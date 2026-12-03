@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Cache\Scripts\raise-counter.lua" LogicalName="raise-counter.lua" />
+    <EmbeddedResource Include="Cache\Scripts\rate-limit.lua" LogicalName="rate-limit.lua" />
   </ItemGroup>
 
   <PropertyGroup>

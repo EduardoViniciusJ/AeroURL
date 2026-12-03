@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AeroUrl.IntegrationTests.Api
 {
@@ -14,6 +15,9 @@ namespace AeroUrl.IntegrationTests.Api
             builder.UseSetting("ConnectionStrings:Redis", "127.0.0.1:1,abortConnect=false,connectTimeout=1000");
             builder.UseSetting("ShortCode:Alphabet", "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
             builder.UseSetting("PublicBaseUrl", ApiFactory.PublicBaseUrl);
+            builder.UseSetting("RateLimit:KeySecret", "test-secret-with-at-least-32-characters!");
+
+            builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>());
         }
     }
 }

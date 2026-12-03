@@ -2,6 +2,7 @@ using System.Globalization;
 
 using AeroUrl.Application.Abstractions.Caching;
 using AeroUrl.Application.Abstractions.Persistence;
+using AeroUrl.Application.Abstractions.RateLimiting;
 using AeroUrl.Application.Abstractions.ShortCodes;
 using AeroUrl.Infrastructure.Cache;
 using AeroUrl.Infrastructure.Persistence;
@@ -58,6 +59,42 @@ namespace AeroUrl.Infrastructure
 
             // Singleton: only uses the shared multiplexer; INCR is atomic in Redis.
             services.AddSingleton<IIdGenerator, RedisIdGenerator>();
+
+            // Singleton: like the other Redis services, it only uses the shared multiplexer.
+            services.AddSingleton(ReadRateLimitOptions(configuration));
+            services.AddSingleton<IShortenRateLimiter, RedisShortenRateLimiter>();
+        }
+
+        private static RateLimitOptions ReadRateLimitOptions(IConfiguration configuration)
+        {
+            string section = RateLimitOptions.SectionName;
+
+            if (!int.TryParse(configuration[section + ":PermitLimit"], NumberStyles.Integer, CultureInfo.InvariantCulture, out int permitLimit)
+                || permitLimit <= 0)
+            {
+                throw new InvalidOperationException($"{section}:PermitLimit is missing or invalid. Use a whole number, for example 10.");
+            }
+
+            if (!TimeSpan.TryParse(configuration[section + ":Window"], CultureInfo.InvariantCulture, out TimeSpan window)
+                || window <= TimeSpan.Zero)
+            {
+                throw new InvalidOperationException($"{section}:Window is missing or invalid. Use the format hh:mm:ss, for example 00:01:00.");
+            }
+
+            string? keySecret = configuration[section + ":KeySecret"];
+
+            if (string.IsNullOrEmpty(keySecret) || keySecret.Length < RateLimitOptions.MinKeySecretLength)
+            {
+                throw new InvalidOperationException(
+                    $"{section}:KeySecret must have at least {RateLimitOptions.MinKeySecretLength} characters. Set it with dotnet user-secrets.");
+            }
+
+            return new RateLimitOptions
+            {
+                PermitLimit = permitLimit,
+                Window = window,
+                KeySecret = keySecret
+            };
         }
 
         private static void AddShortCodes(IServiceCollection services, IConfiguration configuration)

@@ -13,7 +13,8 @@ namespace AeroUrl.Api.Features.UrlShortening
         public static IEndpointRouteBuilder MapShortenUrlEndpoint(this IEndpointRouteBuilder app)
         {
             app.MapPost(Route, HandleAsync)
-                .WithName("ShortenUrl");
+                .WithName("ShortenUrl")
+                .AddEndpointFilter<ShortenRateLimitFilter>();
 
             return app;
         }

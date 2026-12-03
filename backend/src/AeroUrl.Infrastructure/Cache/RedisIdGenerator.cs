@@ -1,5 +1,3 @@
-using System.Reflection;
-
 using AeroUrl.Application.Abstractions.ShortCodes;
 
 using StackExchange.Redis;
@@ -10,7 +8,7 @@ namespace AeroUrl.Infrastructure.Cache
     {
         private const string CounterKey = "next_id";
 
-        private static readonly string RaiseCounterScript = LoadScript("raise-counter.lua");
+        private static readonly string RaiseCounterScript = EmbeddedScripts.Load("raise-counter.lua");
 
         private readonly IConnectionMultiplexer _redis;
 
@@ -34,22 +32,6 @@ namespace AeroUrl.Infrastructure.Cache
                 RaiseCounterScript,
                 new RedisKey[] { CounterKey },
                 new RedisValue[] { minimum });
-        }
-
-        private static string LoadScript(string name)
-        {
-            Assembly assembly = typeof(RedisIdGenerator).Assembly;
-
-            using Stream? stream = assembly.GetManifestResourceStream(name);
-
-            if (stream is null)
-            {
-                throw new InvalidOperationException($"Embedded script '{name}' was not found.");
-            }
-
-            using StreamReader reader = new StreamReader(stream);
-
-            return reader.ReadToEnd();
         }
     }
 }
