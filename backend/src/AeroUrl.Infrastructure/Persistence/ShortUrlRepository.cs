@@ -1,7 +1,10 @@
-using AeroUrl.Core.Entities;
-using AeroUrl.Core.Features.UrlShortening;
+using AeroUrl.Application.Abstractions.Persistence;
+using AeroUrl.Application.Exceptions;
+using AeroUrl.Domain.Entities;
 
 using Microsoft.EntityFrameworkCore;
+
+using Npgsql;
 
 namespace AeroUrl.Infrastructure.Persistence
 {
@@ -14,11 +17,19 @@ namespace AeroUrl.Infrastructure.Persistence
             _context = context;
         }
 
-        // A duplicate short code is not handled here: the DbUpdateException goes up to the caller (T18).
         public async Task AddAsync(ShortUrl shortUrl)
         {
             _context.ShortUrls.Add(shortUrl);
-            await _context.SaveChangesAsync();
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException exception) when (IsDuplicate(exception))
+            {
+                // Translates the EF Core error into a Core exception, so the Core never knows about EF.
+                throw new DuplicateShortCodeException(shortUrl.ShortCode, exception);
+            }
         }
 
         // Read-only lookup: AsNoTracking skips EF change tracking.
@@ -27,6 +38,21 @@ namespace AeroUrl.Infrastructure.Persistence
             return await _context.ShortUrls
                 .AsNoTracking()
                 .SingleOrDefaultAsync(shortUrl => shortUrl.ShortCode == shortCode);
+        }
+
+        public async Task<long> GetMaxIdAsync()
+        {
+            // The cast to long? makes MAX return null on an empty table instead of throwing.
+            long? maxId = await _context.ShortUrls.MaxAsync(shortUrl => (long?)shortUrl.Id);
+
+            return maxId ?? 0;
+        }
+
+        // A repeated id hits pk_short_urls; a repeated code hits ix_short_urls_short_code.
+        private static bool IsDuplicate(DbUpdateException exception)
+        {
+            return exception.InnerException is PostgresException postgresError
+                && postgresError.SqlState == PostgresErrorCodes.UniqueViolation;
         }
     }
 }

@@ -1,9 +1,8 @@
-using AeroUrl.Core.Entities;
+using AeroUrl.Application.Exceptions;
+using AeroUrl.Domain.Entities;
 using AeroUrl.Infrastructure.Persistence;
 
 using Microsoft.EntityFrameworkCore;
-
-using Npgsql;
 
 namespace AeroUrl.IntegrationTests.Persistence
 {
@@ -56,15 +55,43 @@ namespace AeroUrl.IntegrationTests.Persistence
         }
 
         [Fact]
-        public async Task Add_DuplicateShortCode_ThrowsDbUpdateException()
+        public async Task Add_DuplicateShortCode_ThrowsDuplicateShortCodeException()
         {
             await AddAsync(new ShortUrl(1, "k3G7Qa", "https://example.com/one", CreatedAt));
 
-            DbUpdateException exception = await Assert.ThrowsAsync<DbUpdateException>(
+            DuplicateShortCodeException exception = await Assert.ThrowsAsync<DuplicateShortCodeException>(
                 () => AddAsync(new ShortUrl(2, "k3G7Qa", "https://example.com/two", CreatedAt)));
 
-            PostgresException postgresError = Assert.IsType<PostgresException>(exception.InnerException);
-            Assert.Equal(PostgresErrorCodes.UniqueViolation, postgresError.SqlState);
+            Assert.Equal("k3G7Qa", exception.ShortCode);
+        }
+
+        [Fact]
+        public async Task Add_DuplicateId_ThrowsDuplicateShortCodeException()
+        {
+            await AddAsync(new ShortUrl(1, "k3G7Qa", "https://example.com/one", CreatedAt));
+
+            await Assert.ThrowsAsync<DuplicateShortCodeException>(
+                () => AddAsync(new ShortUrl(1, "x9Kp2W", "https://example.com/two", CreatedAt)));
+        }
+
+        [Fact]
+        public async Task GetMaxId_EmptyTable_ReturnsZero()
+        {
+            long maxId = await GetMaxIdAsync();
+
+            Assert.Equal(0, maxId);
+        }
+
+        [Fact]
+        public async Task GetMaxId_WithLinks_ReturnsHighestId()
+        {
+            await AddAsync(new ShortUrl(7, "code07", "https://example.com/7", CreatedAt));
+            await AddAsync(new ShortUrl(42, "code42", "https://example.com/42", CreatedAt));
+            await AddAsync(new ShortUrl(15, "code15", "https://example.com/15", CreatedAt));
+
+            long maxId = await GetMaxIdAsync();
+
+            Assert.Equal(42, maxId);
         }
 
         // Each call uses its own context and repository, like separate requests in the API.
@@ -83,6 +110,15 @@ namespace AeroUrl.IntegrationTests.Persistence
             {
                 ShortUrlRepository repository = new ShortUrlRepository(context);
                 return await repository.GetByShortCodeAsync(shortCode);
+            }
+        }
+
+        private async Task<long> GetMaxIdAsync()
+        {
+            using (AeroUrlDbContext context = _fixture.CreateContext())
+            {
+                ShortUrlRepository repository = new ShortUrlRepository(context);
+                return await repository.GetMaxIdAsync();
             }
         }
     }

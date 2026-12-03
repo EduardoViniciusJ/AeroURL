@@ -1,4 +1,4 @@
-using AeroUrl.Core.Entities;
+using AeroUrl.Domain.Entities;
 
 using Microsoft.EntityFrameworkCore;
 

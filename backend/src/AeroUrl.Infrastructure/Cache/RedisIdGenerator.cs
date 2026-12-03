@@ -1,5 +1,7 @@
 using System.Reflection;
-using AeroUrl.Core.Features.UrlShortening;
+
+using AeroUrl.Application.Abstractions.ShortCodes;
+
 using StackExchange.Redis;
 
 namespace AeroUrl.Infrastructure.Cache

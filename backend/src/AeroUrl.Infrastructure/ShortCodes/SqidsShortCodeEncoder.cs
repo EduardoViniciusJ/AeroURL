@@ -1,4 +1,5 @@
-﻿using AeroUrl.Core.Features.UrlShortening;
+using AeroUrl.Application.Abstractions.ShortCodes;
+
 using Sqids;
 
 namespace AeroUrl.Infrastructure.ShortCodes

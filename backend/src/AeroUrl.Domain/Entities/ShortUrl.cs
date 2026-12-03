@@ -1,6 +1,6 @@
-using AeroUrl.Core.Rules;
+using AeroUrl.Domain.Rules;
 
-namespace AeroUrl.Core.Entities
+namespace AeroUrl.Domain.Entities
 {
     public class ShortUrl
     {

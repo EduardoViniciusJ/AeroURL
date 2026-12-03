@@ -1,4 +1,4 @@
-using AeroUrl.Core.Features.UrlRedirect;
+using AeroUrl.Application.Abstractions.Caching;
 
 using StackExchange.Redis;
 

@@ -1,4 +1,4 @@
-namespace AeroUrl.Core.Features.UrlRedirect
+namespace AeroUrl.Application.Abstractions.Caching
 {
     public interface IUrlCache
     {

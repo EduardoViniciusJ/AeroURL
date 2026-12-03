@@ -1,7 +1,8 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/AeroUrl.Api/AeroUrl.Api.csproj" />
-    <Project Path="src/AeroUrl.Core/AeroUrl.Core.csproj" />
+    <Project Path="src/AeroUrl.Application/AeroUrl.Application.csproj" />
+    <Project Path="src/AeroUrl.Domain/AeroUrl.Domain.csproj" />
     <Project Path="src/AeroUrl.Infrastructure/AeroUrl.Infrastructure.csproj" />
     <Project Path="src/AeroUrl.Worker/AeroUrl.Worker.csproj" />
   </Folder>

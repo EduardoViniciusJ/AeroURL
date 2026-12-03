@@ -1,9 +1,11 @@
 using System.Globalization;
 
-using AeroUrl.Core.Features.UrlRedirect;
-using AeroUrl.Core.Features.UrlShortening;
+using AeroUrl.Application.Abstractions.Caching;
+using AeroUrl.Application.Abstractions.Persistence;
+using AeroUrl.Application.Abstractions.ShortCodes;
 using AeroUrl.Infrastructure.Cache;
 using AeroUrl.Infrastructure.Persistence;
+using AeroUrl.Infrastructure.ShortCodes;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -23,6 +25,7 @@ namespace AeroUrl.Infrastructure
         {
             AddPersistence(services, configuration);
             AddCache(services, configuration);
+            AddShortCodes(services, configuration);
 
             return services;
         }
@@ -52,6 +55,50 @@ namespace AeroUrl.Infrastructure
 
             services.AddSingleton(urlCacheOptions);
             services.AddSingleton<IUrlCache, RedisUrlCache>();
+
+            // Singleton: only uses the shared multiplexer; INCR is atomic in Redis.
+            services.AddSingleton<IIdGenerator, RedisIdGenerator>();
+        }
+
+        private static void AddShortCodes(IServiceCollection services, IConfiguration configuration)
+        {
+            ShortCodeOptions shortCodeOptions = new ShortCodeOptions
+            {
+                Alphabet = ReadAlphabet(configuration),
+                MinLength = ReadMinLength(configuration)
+            };
+
+            // Singleton: the encoder has no state after it is created.
+            services.AddSingleton(shortCodeOptions);
+            services.AddSingleton<IShortCodeEncoder, SqidsShortCodeEncoder>();
+        }
+
+        private static string ReadAlphabet(IConfiguration configuration)
+        {
+            string key = ShortCodeOptions.SectionName + ":Alphabet";
+            string? alphabet = configuration[key];
+
+            if (string.IsNullOrWhiteSpace(alphabet))
+            {
+                throw new InvalidOperationException(
+                    $"{key} is not configured. Set it with dotnet user-secrets.");
+            }
+
+            return alphabet;
+        }
+
+        private static int ReadMinLength(IConfiguration configuration)
+        {
+            string key = ShortCodeOptions.SectionName + ":MinLength";
+            string? value = configuration[key];
+
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int minLength) || minLength < 0)
+            {
+                throw new InvalidOperationException(
+                    $"{key} is missing or invalid. Use a whole number, for example 6.");
+            }
+
+            return minLength;
         }
 
         private static string GetRequiredConnectionString(IConfiguration configuration, string name)
