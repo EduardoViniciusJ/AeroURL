@@ -27,7 +27,10 @@ namespace AeroUrl.Infrastructure.Persistence
             }
             catch (DbUpdateException exception) when (IsDuplicate(exception))
             {
-                // Translates the EF Core error into a Core exception, so the Core never knows about EF.
+                // EF keeps the failed link tracked; without this, the next save would try to insert it again.
+                _context.Entry(shortUrl).State = EntityState.Detached;
+
+                // Translates the EF Core error into an Application exception, so the use case never knows about EF.
                 throw new DuplicateShortCodeException(shortUrl.ShortCode, exception);
             }
         }

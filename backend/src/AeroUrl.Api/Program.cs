@@ -1,26 +1,59 @@
-﻿using AeroUrl.Api.Startup;
+﻿using AeroUrl.Api.ErrorHandling;
+using AeroUrl.Api.Features.UrlShortening;
+using AeroUrl.Api.Security;
+using AeroUrl.Api.Startup;
 using AeroUrl.Application;
+using AeroUrl.Application.Features.UrlShortening;
 using AeroUrl.Infrastructure;
 
 namespace AeroUrl.Api
 {
     public class Program
     {
+        // A URL of 4,096 characters, even escaped in JSON (up to 6 bytes each), fits with room to spare.
+        public const long MaxRequestBodyBytes = 32 * 1024;
+
         public static async Task Main(string[] args)
         {
             WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
-            builder.Services.AddApplication();
+            // Does not tell attackers which web server is running.
+            builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
+
+            builder.Services.AddApplication(ReadShortenUrlOptions(builder.Configuration));
             builder.Services.AddInfrastructure(builder.Configuration);
+
+            // Every error answer is Problem Details (RFC 9457), without internal details.
+            builder.Services.AddProblemDetails();
+            builder.Services.AddExceptionHandler<DependencyUnavailableExceptionHandler>();
 
             WebApplication app = builder.Build();
 
             // Recovery A: the counter is fixed before the first request.
             await IdCounterStartup.RunAsync(app.Services);
 
+            app.UseExceptionHandler();
+            app.UseStatusCodePages();
+            app.UseSecurityHeaders();
+            app.UseRequestBodyLimit(MaxRequestBodyBytes);
+
             app.MapGet("/", () => "AeroURL is running");
+            app.MapShortenUrlEndpoint();
 
             await app.RunAsync();
+        }
+
+        private static ShortenUrlOptions ReadShortenUrlOptions(IConfiguration configuration)
+        {
+            string? value = configuration[ShortenUrlOptions.PublicBaseUrlKey];
+
+            if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? publicBaseUrl))
+            {
+                throw new InvalidOperationException(
+                    $"{ShortenUrlOptions.PublicBaseUrlKey} is missing or invalid. Use an absolute address, for example https://aero.url/.");
+            }
+
+            return new ShortenUrlOptions(publicBaseUrl);
         }
     }
 }

@@ -7,8 +7,10 @@ namespace AeroUrl.Application
 {
     public static class DependencyInjection
     {
-        public static IServiceCollection AddApplication(this IServiceCollection services)
+        public static IServiceCollection AddApplication(this IServiceCollection services, ShortenUrlOptions shortenUrlOptions)
         {
+            services.AddSingleton(shortenUrlOptions);
+
             // Singleton: the system clock has no state. TryAdd lets tests replace it.
             services.TryAddSingleton(TimeProvider.System);
 

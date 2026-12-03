@@ -58,7 +58,8 @@ AeroURL/
 ├── docker-compose.yml
 ├── backend/
 │   ├── src/
-│   │   ├── AeroUrl.Core/            regras, entidades, interfaces, Base62
+│   │   ├── AeroUrl.Domain/          entidades e regras
+│   │   ├── AeroUrl.Application/     use cases e interfaces
 │   │   ├── AeroUrl.Infrastructure/  PostgreSQL, Redis, RabbitMQ
 │   │   ├── AeroUrl.Api/             endpoints por feature
 │   │   └── AeroUrl.Worker/          consumidor de eventos de clique

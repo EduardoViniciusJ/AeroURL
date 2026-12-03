@@ -23,7 +23,8 @@ namespace AeroUrl.UnitTests.Features.UrlShortening
                 _idGenerator,
                 new FakeShortCodeEncoder(),
                 _repository,
-                new FixedTimeProvider(Now));
+                new FixedTimeProvider(Now),
+                new ShortenUrlOptions(new Uri("https://aero.test")));
         }
 
         [Fact]
@@ -62,6 +63,29 @@ namespace AeroUrl.UnitTests.Features.UrlShortening
             Assert.Null(result.ShortUrl);
             Assert.Equal(0, _idGenerator.Calls);
             Assert.Empty(_repository.Links);
+        }
+
+        [Theory]
+        [InlineData("https://aero.test/abc123")]
+        [InlineData("http://AERO.TEST/abc123")]
+        [InlineData("https://www.aero.test/abc123")]
+        [InlineData("https://aero.test./abc123")]
+        public async Task Execute_OwnDomain_ReturnsOwnDomainWithoutUsingId(string url)
+        {
+            ShortenUrlResult result = await _useCase.ExecuteAsync(url);
+
+            Assert.Equal(UrlError.OwnDomain, result.Error);
+            Assert.Equal(0, _idGenerator.Calls);
+        }
+
+        [Theory]
+        [InlineData("https://notaero.test/page")]
+        [InlineData("https://aero.test.evil.com/page")]
+        public async Task Execute_SimilarButDifferentDomain_IsAccepted(string url)
+        {
+            ShortenUrlResult result = await _useCase.ExecuteAsync(url);
+
+            Assert.True(result.IsSuccess);
         }
 
         [Fact]

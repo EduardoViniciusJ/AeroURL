@@ -1,0 +1,19 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace AeroUrl.IntegrationTests.Api
+{
+    // The Api with PostgreSQL and Redis pointing to a closed port, as if both were down.
+    public class UnavailableApiFactory : WebApplicationFactory<AeroUrl.Api.Program>
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseEnvironment("Testing");
+
+            builder.UseSetting("ConnectionStrings:Postgres", "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=2");
+            builder.UseSetting("ConnectionStrings:Redis", "127.0.0.1:1,abortConnect=false,connectTimeout=1000");
+            builder.UseSetting("ShortCode:Alphabet", "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
+            builder.UseSetting("PublicBaseUrl", ApiFactory.PublicBaseUrl);
+        }
+    }
+}
