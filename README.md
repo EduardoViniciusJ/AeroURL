@@ -46,6 +46,7 @@ cd backend/src/AeroUrl.Api
 dotnet user-secrets set "ConnectionStrings:Postgres" "Host=127.0.0.1;Port=5435;Database=...;Username=...;Password=..."
 dotnet user-secrets set "ShortCode:Alphabet" "<alfabeto próprio, embaralhado, sem repetir caracteres>"
 dotnet user-secrets set "RateLimit:KeySecret" "<texto aleatório com 32 caracteres ou mais>"
+dotnet user-secrets set "ConnectionStrings:RabbitMq" "amqp://<usuário>:<senha>@127.0.0.1:5672/"
 ```
 
 | Chave | Para quê |

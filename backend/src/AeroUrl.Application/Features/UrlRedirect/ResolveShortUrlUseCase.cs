@@ -1,4 +1,5 @@
 using AeroUrl.Application.Abstractions.Caching;
+using AeroUrl.Application.Abstractions.Messaging;
 using AeroUrl.Application.Abstractions.Persistence;
 using AeroUrl.Application.Abstractions.ShortCodes;
 using AeroUrl.Domain.Entities;
@@ -14,15 +15,39 @@ namespace AeroUrl.Application.Features.UrlRedirect
 
         private readonly IShortUrlRepository _repository;
 
-        public ResolveShortUrlUseCase(IShortCodeEncoder encoder, IUrlCache cache, IShortUrlRepository repository)
+        private readonly IClickEventQueue _clickEvents;
+
+        private readonly TimeProvider _timeProvider;
+
+        public ResolveShortUrlUseCase(
+            IShortCodeEncoder encoder,
+            IUrlCache cache,
+            IShortUrlRepository repository,
+            IClickEventQueue clickEvents,
+            TimeProvider timeProvider)
         {
             _encoder = encoder;
             _cache = cache;
             _repository = repository;
+            _clickEvents = clickEvents;
+            _timeProvider = timeProvider;
         }
 
         // Returns the original URL, or null when the link does not exist.
+        // Every found link counts as one click (T22).
         public async Task<string?> ExecuteAsync(string shortCode)
+        {
+            string? originalUrl = await FindOriginalUrlAsync(shortCode);
+
+            if (originalUrl is not null)
+            {
+                RecordClick(shortCode);
+            }
+
+            return originalUrl;
+        }
+
+        private async Task<string?> FindOriginalUrlAsync(string shortCode)
         {
             // 1. A code we could never have generated: no Redis, no database.
             if (!IsWellFormed(shortCode))
@@ -65,6 +90,15 @@ namespace AeroUrl.Application.Features.UrlRedirect
             }
 
             return shortUrl.OriginalUrl;
+        }
+
+        // Only puts the event in memory: the redirect never waits for RabbitMQ.
+        // A full queue drops the event; the publisher logs how many were dropped.
+        private void RecordClick(string shortCode)
+        {
+            DateTimeOffset now = _timeProvider.GetUtcNow();
+
+            _clickEvents.TryEnqueue(new ClickEvent(Guid.CreateVersion7(now), shortCode, now));
         }
 
         private bool IsWellFormed(string shortCode)

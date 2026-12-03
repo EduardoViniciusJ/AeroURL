@@ -1,10 +1,12 @@
 using System.Globalization;
 
 using AeroUrl.Application.Abstractions.Caching;
+using AeroUrl.Application.Abstractions.Messaging;
 using AeroUrl.Application.Abstractions.Persistence;
 using AeroUrl.Application.Abstractions.RateLimiting;
 using AeroUrl.Application.Abstractions.ShortCodes;
 using AeroUrl.Infrastructure.Cache;
+using AeroUrl.Infrastructure.Messaging;
 using AeroUrl.Infrastructure.Persistence;
 using AeroUrl.Infrastructure.ShortCodes;
 
@@ -22,11 +24,14 @@ namespace AeroUrl.Infrastructure
 
         public const string RedisConnectionName = "Redis";
 
+        public const string RabbitMqConnectionName = "RabbitMq";
+
         public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
         {
             AddPersistence(services, configuration);
             AddCache(services, configuration);
             AddShortCodes(services, configuration);
+            AddMessaging(services, configuration);
 
             return services;
         }
@@ -101,6 +106,33 @@ namespace AeroUrl.Infrastructure
                 Window = window,
                 KeySecret = keySecret
             };
+        }
+
+        private static void AddMessaging(IServiceCollection services, IConfiguration configuration)
+        {
+            string connectionString = GetRequiredConnectionString(configuration, RabbitMqConnectionName);
+
+            if (!Uri.TryCreate(connectionString, UriKind.Absolute, out Uri? connectionUri)
+                || (connectionUri.Scheme != "amqp" && connectionUri.Scheme != "amqps"))
+            {
+                throw new InvalidOperationException(
+                    $"ConnectionStrings:{RabbitMqConnectionName} must be an amqp:// or amqps:// address.");
+            }
+
+            RabbitMqOptions options = new RabbitMqOptions
+            {
+                ConnectionUri = connectionUri,
+                ClientName = "aerourl-api"
+            };
+
+            // Singleton: one in-memory queue shared by every request and read by the background publisher.
+            ClickEventChannel channel = new ClickEventChannel();
+            services.AddSingleton(channel);
+            services.AddSingleton<IClickEventQueue>(channel);
+
+            // Singleton: keeps one RabbitMQ connection open for the whole application.
+            services.AddSingleton(options);
+            services.AddSingleton<RabbitMqClickPublisher>();
         }
 
         private static void AddShortCodes(IServiceCollection services, IConfiguration configuration)

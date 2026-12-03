@@ -1,3 +1,4 @@
+using AeroUrl.Application.Abstractions.Messaging;
 using AeroUrl.Application.Features.UrlRedirect;
 using AeroUrl.Domain.Entities;
 using AeroUrl.UnitTests.Fakes;
@@ -13,12 +14,19 @@ namespace AeroUrl.UnitTests.Features.UrlRedirect
 
         private readonly FakeShortUrlRepository _repository = new FakeShortUrlRepository();
 
+        private readonly FakeClickEventQueue _clicks = new FakeClickEventQueue();
+
         private readonly ResolveShortUrlUseCase _useCase;
 
         public ResolveShortUrlUseCaseTests()
         {
             // FakeShortCodeEncoder only accepts codes like "code42".
-            _useCase = new ResolveShortUrlUseCase(new FakeShortCodeEncoder(), _cache, _repository);
+            _useCase = new ResolveShortUrlUseCase(
+                new FakeShortCodeEncoder(),
+                _cache,
+                _repository,
+                _clicks,
+                new FixedTimeProvider(Now));
         }
 
         [Theory]
@@ -94,6 +102,40 @@ namespace AeroUrl.UnitTests.Features.UrlRedirect
             Assert.Equal(linkExists ? "https://example.com/db" : null, url);
             Assert.Equal(1, _repository.GetCalls);
             Assert.Equal(0, _cache.WriteCalls);
+        }
+
+        [Fact]
+        public async Task Execute_LinkFound_RecordsOneClick()
+        {
+            await _cache.SetAsync("code1", "https://example.com/cached");
+
+            await _useCase.ExecuteAsync("code1");
+
+            ClickEvent click = Assert.Single(_clicks.Events);
+            Assert.Equal("code1", click.ShortCode);
+            Assert.Equal(Now, click.OccurredAt);
+            Assert.NotEqual(Guid.Empty, click.EventId);
+        }
+
+        [Fact]
+        public async Task Execute_TwoClicks_HaveDifferentEventIds()
+        {
+            await _cache.SetAsync("code1", "https://example.com/cached");
+
+            await _useCase.ExecuteAsync("code1");
+            await _useCase.ExecuteAsync("code1");
+
+            Assert.Equal(2, _clicks.Events.Select(click => click.EventId).Distinct().Count());
+        }
+
+        [Theory]
+        [InlineData("not-a-code")]
+        [InlineData("code1")]
+        public async Task Execute_LinkNotFound_RecordsNoClick(string shortCode)
+        {
+            await _useCase.ExecuteAsync(shortCode);
+
+            Assert.Empty(_clicks.Events);
         }
 
         [Fact]

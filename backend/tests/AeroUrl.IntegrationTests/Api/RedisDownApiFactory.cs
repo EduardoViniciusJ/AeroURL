@@ -40,6 +40,7 @@ namespace AeroUrl.IntegrationTests.Api
 
             builder.UseSetting("ConnectionStrings:Postgres", _postgres.GetConnectionString());
             builder.UseSetting("ConnectionStrings:Redis", "127.0.0.1:1,abortConnect=false,connectTimeout=1000");
+            builder.UseSetting("ConnectionStrings:RabbitMq", "amqp://guest:guest@127.0.0.1:1/");
             builder.UseSetting("ShortCode:Alphabet", "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
             builder.UseSetting("PublicBaseUrl", ApiFactory.PublicBaseUrl);
             builder.UseSetting("RateLimit:KeySecret", "test-secret-with-at-least-32-characters!");
