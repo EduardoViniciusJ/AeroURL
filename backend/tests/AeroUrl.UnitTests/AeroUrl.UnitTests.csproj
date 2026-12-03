@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\AeroUrl.Application\AeroUrl.Application.csproj" />
     <ProjectReference Include="..\..\src\AeroUrl.Infrastructure\AeroUrl.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\AeroUrl.Api\AeroUrl.Api.csproj" />
   </ItemGroup>
 
 </Project>

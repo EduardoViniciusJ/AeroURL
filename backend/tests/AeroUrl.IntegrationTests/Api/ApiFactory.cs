@@ -3,6 +3,7 @@ using AeroUrl.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
@@ -51,6 +52,9 @@ namespace AeroUrl.IntegrationTests.Api
             builder.UseSetting("ConnectionStrings:Redis", _redis.GetConnectionString());
             builder.UseSetting("ShortCode:Alphabet", TestAlphabet);
             builder.UseSetting("PublicBaseUrl", PublicBaseUrl);
+            builder.UseSetting("RateLimit:KeySecret", "test-secret-with-at-least-32-characters!");
+
+            builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>());
         }
     }
 }

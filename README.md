@@ -39,6 +39,23 @@ Copie `.env.example` para `.env` e preencha. Nunca commite o `.env`. Os nomes fi
 | Client ID e client secret do Google | Login |
 | Client ID e client secret do GitHub | Login |
 
+Segredos da Api ficam no user-secrets (nunca no repositório):
+
+```bash
+cd backend/src/AeroUrl.Api
+dotnet user-secrets set "ConnectionStrings:Postgres" "Host=127.0.0.1;Port=5435;Database=...;Username=...;Password=..."
+dotnet user-secrets set "ShortCode:Alphabet" "<alfabeto próprio, embaralhado, sem repetir caracteres>"
+dotnet user-secrets set "RateLimit:KeySecret" "<texto aleatório com 32 caracteres ou mais>"
+```
+
+| Chave | Para quê |
+|---|---|
+| `ConnectionStrings:Postgres` | Conexão com o PostgreSQL |
+| `ShortCode:Alphabet` | Alfabeto do Sqids; nunca pode mudar depois de criar links |
+| `RateLimit:KeySecret` | Chave do HMAC que embaralha o IP no rate limit; o IP nunca é gravado |
+
+Sem qualquer uma delas, a Api não sobe e diz qual falta.
+
 ## Como executar
 ```bash
 docker compose up -d                          # PostgreSQL, Redis e RabbitMQ
