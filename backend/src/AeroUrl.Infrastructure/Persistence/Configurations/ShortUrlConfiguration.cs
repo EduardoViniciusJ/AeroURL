@@ -21,7 +21,7 @@ namespace AeroUrl.Infrastructure.Persistence.Configurations
 
             builder.Property(shortUrl => shortUrl.ShortCode)
                 .HasColumnName("short_code")
-                .HasMaxLength(16)
+                .HasMaxLength(ShortUrl.MaxShortCodeLength)
                 .IsRequired();
 
             builder.Property(shortUrl => shortUrl.OriginalUrl)

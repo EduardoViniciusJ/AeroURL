@@ -19,9 +19,7 @@ namespace AeroUrl.IntegrationTests.Cache
         public async Task MemoryFull_VolatileLru_KeepsCounterAndEvictsCache()
         {
             IDatabase database = _fixture.Connection.GetDatabase();
-            RedisUrlCache cache = new RedisUrlCache(
-                _fixture.Connection,
-                new UrlCacheOptions { TimeToLive = TimeSpan.FromHours(1) });
+            RedisUrlCache cache = RedisUrlCacheTests.CreateCache(_fixture.Connection, TimeSpan.FromHours(1));
 
             // The counter has no time to live, like next_id in production.
             await database.StringSetAsync("next_id", 500);

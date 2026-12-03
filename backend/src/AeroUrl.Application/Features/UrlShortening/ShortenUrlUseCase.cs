@@ -1,3 +1,4 @@
+using AeroUrl.Application.Abstractions.Caching;
 using AeroUrl.Application.Abstractions.Persistence;
 using AeroUrl.Application.Abstractions.ShortCodes;
 using AeroUrl.Application.Exceptions;
@@ -19,18 +20,22 @@ namespace AeroUrl.Application.Features.UrlShortening
 
         private readonly ShortenUrlOptions _options;
 
+        private readonly IUrlCache _cache;
+
         public ShortenUrlUseCase(
             IIdGenerator idGenerator,
             IShortCodeEncoder encoder,
             IShortUrlRepository repository,
             TimeProvider timeProvider,
-            ShortenUrlOptions options)
+            ShortenUrlOptions options,
+            IUrlCache cache)
         {
             _idGenerator = idGenerator;
             _encoder = encoder;
             _repository = repository;
             _timeProvider = timeProvider;
             _options = options;
+            _cache = cache;
         }
 
         public async Task<ShortenUrlResult> ExecuteAsync(string url)
@@ -74,6 +79,10 @@ namespace AeroUrl.Application.Features.UrlShortening
             ShortUrl shortUrl = new ShortUrl(id, shortCode, originalUrl, _timeProvider.GetUtcNow());
 
             await _repository.AddAsync(shortUrl);
+
+            // The first click is already a cache hit, and an old "not found" mark is replaced (T20).
+            // The cache never throws: if Redis fails, the link is still created.
+            await _cache.SetAsync(shortCode, originalUrl);
 
             return ShortenUrlResult.Success(shortUrl);
         }
