@@ -1,0 +1,50 @@
+using AeroUrl.Infrastructure.Persistence;
+
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+using Testcontainers.PostgreSql;
+
+namespace AeroUrl.IntegrationTests.Api
+{
+    // Real PostgreSQL, but Redis points to a closed port: the cache is down.
+    public class RedisDownApiFactory : WebApplicationFactory<AeroUrl.Api.Program>, IAsyncLifetime
+    {
+        private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17").Build();
+
+        public async Task InitializeAsync()
+        {
+            await _postgres.StartAsync();
+
+            DbContextOptions<AeroUrlDbContext> options = new DbContextOptionsBuilder<AeroUrlDbContext>()
+                .UseNpgsql(_postgres.GetConnectionString())
+                .Options;
+
+            using (AeroUrlDbContext context = new AeroUrlDbContext(options))
+            {
+                await context.Database.MigrateAsync();
+            }
+        }
+
+        async Task IAsyncLifetime.DisposeAsync()
+        {
+            await DisposeAsync();
+            await _postgres.DisposeAsync();
+        }
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseEnvironment("Testing");
+
+            builder.UseSetting("ConnectionStrings:Postgres", _postgres.GetConnectionString());
+            builder.UseSetting("ConnectionStrings:Redis", "127.0.0.1:1,abortConnect=false,connectTimeout=1000");
+            builder.UseSetting("ShortCode:Alphabet", "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
+            builder.UseSetting("PublicBaseUrl", ApiFactory.PublicBaseUrl);
+            builder.UseSetting("RateLimit:KeySecret", "test-secret-with-at-least-32-characters!");
+
+            builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>());
+        }
+    }
+}

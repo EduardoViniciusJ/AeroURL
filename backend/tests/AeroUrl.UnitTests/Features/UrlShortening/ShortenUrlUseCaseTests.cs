@@ -15,6 +15,8 @@ namespace AeroUrl.UnitTests.Features.UrlShortening
 
         private readonly FakeShortUrlRepository _repository = new FakeShortUrlRepository();
 
+        private readonly FakeUrlCache _cache = new FakeUrlCache();
+
         private readonly ShortenUrlUseCase _useCase;
 
         public ShortenUrlUseCaseTests()
@@ -24,7 +26,8 @@ namespace AeroUrl.UnitTests.Features.UrlShortening
                 new FakeShortCodeEncoder(),
                 _repository,
                 new FixedTimeProvider(Now),
-                new ShortenUrlOptions(new Uri("https://aero.test")));
+                new ShortenUrlOptions(new Uri("https://aero.test")),
+                _cache);
         }
 
         [Fact]
@@ -39,6 +42,25 @@ namespace AeroUrl.UnitTests.Features.UrlShortening
             Assert.Equal("https://example.com/page", result.ShortUrl.OriginalUrl);
             Assert.Equal(Now, result.ShortUrl.CreatedAt);
             Assert.Single(_repository.Links);
+        }
+
+        [Fact]
+        public async Task Execute_ValidUrl_StoresLinkInCache()
+        {
+            ShortenUrlResult result = await _useCase.ExecuteAsync("https://example.com/page");
+
+            Assert.Equal("https://example.com/page", _cache.GetStoredUrl(result.ShortUrl!.ShortCode));
+        }
+
+        [Fact]
+        public async Task Execute_CodeMarkedNotFound_ReplacesMark()
+        {
+            await _cache.SetNotFoundAsync("code1");
+
+            await _useCase.ExecuteAsync("https://example.com/page");
+
+            Assert.False(_cache.IsMarkedNotFound("code1"));
+            Assert.Equal("https://example.com/page", _cache.GetStoredUrl("code1"));
         }
 
         [Fact]

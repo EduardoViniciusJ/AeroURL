@@ -4,6 +4,9 @@ namespace AeroUrl.Domain.Entities
 {
     public class ShortUrl
     {
+        // Column limit of short_code; longer codes are refused without any lookup (T20).
+        public const int MaxShortCodeLength = 16;
+
         public ShortUrl(long id, string shortCode, string originalUrl, DateTimeOffset createdAt)
         {
             if (id <= 0)

@@ -1,4 +1,5 @@
 using StackExchange.Redis;
+
 using Testcontainers.Redis;
 
 namespace AeroUrl.IntegrationTests.Cache
@@ -8,6 +9,11 @@ namespace AeroUrl.IntegrationTests.Cache
         private readonly RedisContainer _container = new RedisBuilder("redis:8").Build();
 
         public IConnectionMultiplexer Connection { get; private set; } = null!;
+
+        public string ConnectionString
+        {
+            get { return _container.GetConnectionString(); }
+        }
 
         public async Task InitializeAsync()
         {

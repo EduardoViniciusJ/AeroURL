@@ -1,61 +1,126 @@
 using AeroUrl.Application.Abstractions.Caching;
 
+using Microsoft.Extensions.Logging;
+
 using StackExchange.Redis;
 
 namespace AeroUrl.Infrastructure.Cache
 {
     public class RedisUrlCache : IUrlCache
     {
-        private const string KeyPrefix = "url:";
+        public const string KeyPrefix = "url:";
+
+        // Never a valid URL (UrlRules only accepts http and https), so it cannot clash with a stored link.
+        public const string NotFoundMark = "!not-found";
+
+        private static readonly string GetUrlScript = EmbeddedScripts.Load("get-url.lua");
 
         private readonly IConnectionMultiplexer _redis;
 
-        private readonly TimeSpan _timeToLive;
+        private readonly UrlCacheOptions _options;
 
-        public RedisUrlCache(IConnectionMultiplexer redis, UrlCacheOptions options)
+        private readonly ILogger<RedisUrlCache> _logger;
+
+        public RedisUrlCache(IConnectionMultiplexer redis, UrlCacheOptions options, ILogger<RedisUrlCache> logger)
         {
-            if (options.TimeToLive <= TimeSpan.Zero)
+            if (options.TimeToLive <= TimeSpan.Zero
+                || options.NotFoundTimeToLive <= TimeSpan.Zero
+                || options.OperationTimeout <= TimeSpan.Zero)
             {
                 throw new InvalidOperationException(
-                    "UrlCache:TimeToLive must be greater than zero. Set it in appsettings.json.");
+                    "UrlCache:TimeToLive, NotFoundTimeToLive and OperationTimeout must be greater than zero.");
             }
 
             _redis = redis;
-            _timeToLive = options.TimeToLive;
+            _options = options;
+            _logger = logger;
         }
 
-        public async Task<string?> GetAsync(string shortCode)
+        public async Task<UrlCacheLookup> GetAsync(string shortCode)
         {
-            IDatabase database = _redis.GetDatabase();
-
-            // GETEX: reads the value and resets the time to live in one atomic command.
-            RedisValue value = await database.StringGetSetExpiryAsync(BuildKey(shortCode), _timeToLive);
-
-            if (value.IsNull)
+            try
             {
-                return null;
-            }
+                IDatabase database = _redis.GetDatabase();
 
-            return value.ToString();
+                RedisResult result = await database.ScriptEvaluateAsync(
+                        GetUrlScript,
+                        new RedisKey[] { BuildKey(shortCode) },
+                        new RedisValue[] { (long)_options.TimeToLive.TotalMilliseconds, NotFoundMark })
+                    .WaitAsync(_options.OperationTimeout);
+
+                if (result.IsNull)
+                {
+                    return UrlCacheLookup.Miss();
+                }
+
+                string value = result.ToString();
+
+                return value == NotFoundMark ? UrlCacheLookup.NotFound() : UrlCacheLookup.Found(value);
+            }
+            catch (Exception exception) when (IsCacheFailure(exception))
+            {
+                LogFailure("read", exception);
+
+                return UrlCacheLookup.Unavailable();
+            }
         }
 
         public async Task SetAsync(string shortCode, string originalUrl)
         {
-            IDatabase database = _redis.GetDatabase();
+            await WriteAsync(shortCode, originalUrl, _options.TimeToLive);
+        }
 
-            await database.StringSetAsync(BuildKey(shortCode), originalUrl, _timeToLive);
+        public async Task SetNotFoundAsync(string shortCode)
+        {
+            await WriteAsync(shortCode, NotFoundMark, _options.NotFoundTimeToLive);
         }
 
         public async Task RemoveAsync(string shortCode)
         {
-            IDatabase database = _redis.GetDatabase();
+            try
+            {
+                IDatabase database = _redis.GetDatabase();
 
-            await database.KeyDeleteAsync(BuildKey(shortCode));
+                await database.KeyDeleteAsync(BuildKey(shortCode)).WaitAsync(_options.OperationTimeout);
+            }
+            catch (Exception exception) when (IsCacheFailure(exception))
+            {
+                LogFailure("remove", exception);
+            }
         }
 
-        private static string BuildKey(string shortCode)
+        public static string BuildKey(string shortCode)
         {
             return KeyPrefix + shortCode;
+        }
+
+        private async Task WriteAsync(string shortCode, string value, TimeSpan timeToLive)
+        {
+            try
+            {
+                IDatabase database = _redis.GetDatabase();
+
+                await database.StringSetAsync(BuildKey(shortCode), value, timeToLive).WaitAsync(_options.OperationTimeout);
+            }
+            catch (Exception exception) when (IsCacheFailure(exception))
+            {
+                LogFailure("write", exception);
+            }
+        }
+
+        // Redis down (RedisException), slow (TimeoutException from WaitAsync or RedisTimeoutException).
+        private static bool IsCacheFailure(Exception exception)
+        {
+            return exception is RedisException || exception is TimeoutException;
+        }
+
+        // Only the operation and the error type: no short code and no URL in the log.
+        private void LogFailure(string operation, Exception exception)
+        {
+            _logger.LogWarning(
+                "URL cache {Operation} failed ({ErrorType}); continuing without the cache.",
+                operation,
+                exception.GetType().Name);
         }
     }
 }

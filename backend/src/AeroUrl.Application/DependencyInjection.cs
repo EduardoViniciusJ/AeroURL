@@ -1,3 +1,4 @@
+using AeroUrl.Application.Features.UrlRedirect;
 using AeroUrl.Application.Features.UrlShortening;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,7 @@ namespace AeroUrl.Application
             // Scoped: the use case depends on the repository, which is Scoped.
             services.AddScoped<ShortenUrlUseCase>();
             services.AddScoped<SyncIdCounterUseCase>();
+            services.AddScoped<ResolveShortUrlUseCase>();
 
             return services;
         }

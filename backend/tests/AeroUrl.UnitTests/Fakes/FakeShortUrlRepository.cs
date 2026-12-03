@@ -11,6 +11,8 @@ namespace AeroUrl.UnitTests.Fakes
 
         public int AddCalls { get; private set; }
 
+        public int GetCalls { get; private set; }
+
         // When true, every save fails as a duplicate, like a counter stuck behind.
         public bool AlwaysDuplicate { get; set; }
 
@@ -43,6 +45,8 @@ namespace AeroUrl.UnitTests.Fakes
 
         public Task<ShortUrl?> GetByShortCodeAsync(string shortCode)
         {
+            GetCalls++;
+
             return Task.FromResult(_links.SingleOrDefault(link => link.ShortCode == shortCode));
         }
 

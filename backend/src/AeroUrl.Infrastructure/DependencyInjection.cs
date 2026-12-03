@@ -49,12 +49,18 @@ namespace AeroUrl.Infrastructure
             // The connection opens on first use, not at startup.
             services.AddSingleton<IConnectionMultiplexer>(serviceProvider => ConnectionMultiplexer.Connect(connectionString));
 
+            string section = UrlCacheOptions.SectionName;
+
             UrlCacheOptions urlCacheOptions = new UrlCacheOptions
             {
-                TimeToLive = ReadTimeToLive(configuration)
+                TimeToLive = ReadPositiveTimeSpan(configuration, section + ":TimeToLive", "1.00:00:00"),
+                NotFoundTimeToLive = ReadPositiveTimeSpan(configuration, section + ":NotFoundTimeToLive", "00:01:00"),
+                OperationTimeout = ReadPositiveTimeSpan(configuration, section + ":OperationTimeout", "00:00:00.500")
             };
 
             services.AddSingleton(urlCacheOptions);
+
+            // Singleton: only uses the shared multiplexer. Never throws on Redis failure (T20).
             services.AddSingleton<IUrlCache, RedisUrlCache>();
 
             // Singleton: only uses the shared multiplexer; INCR is atomic in Redis.
@@ -151,18 +157,17 @@ namespace AeroUrl.Infrastructure
             return connectionString;
         }
 
-        private static TimeSpan ReadTimeToLive(IConfiguration configuration)
+        private static TimeSpan ReadPositiveTimeSpan(IConfiguration configuration, string key, string example)
         {
-            string key = UrlCacheOptions.SectionName + ":TimeToLive";
             string? value = configuration[key];
 
-            if (!TimeSpan.TryParse(value, CultureInfo.InvariantCulture, out TimeSpan timeToLive))
+            if (!TimeSpan.TryParse(value, CultureInfo.InvariantCulture, out TimeSpan timeSpan) || timeSpan <= TimeSpan.Zero)
             {
                 throw new InvalidOperationException(
-                    $"{key} is missing or invalid. Use the format d.hh:mm:ss, for example 1.00:00:00.");
+                    $"{key} is missing or invalid. Use the format d.hh:mm:ss.fff, for example {example}.");
             }
 
-            return timeToLive;
+            return timeSpan;
         }
     }
 }
