@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="..\AeroUrl.Core\AeroUrl.Core.csproj" />
+    <ProjectReference Include="..\AeroUrl.Application\AeroUrl.Application.csproj" />
   </ItemGroup>
 
   <ItemGroup>

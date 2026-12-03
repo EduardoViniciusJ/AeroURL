@@ -1,4 +1,4 @@
-namespace AeroUrl.Core.Features.UrlShortening
+namespace AeroUrl.Application.Abstractions.ShortCodes
 {
     public interface IIdGenerator
     {

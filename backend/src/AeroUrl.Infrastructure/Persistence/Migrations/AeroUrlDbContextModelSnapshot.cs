@@ -22,7 +22,7 @@ namespace AeroUrl.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("AeroUrl.Core.Entities.ShortUrl", b =>
+            modelBuilder.Entity("AeroUrl.Domain.Entities.ShortUrl", b =>
                 {
                     b.Property<long>("Id")
                         .HasColumnType("bigint")
