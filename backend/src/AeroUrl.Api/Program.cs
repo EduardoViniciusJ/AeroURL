@@ -1,6 +1,7 @@
 ﻿using AeroUrl.Api.ErrorHandling;
 using AeroUrl.Api.Features.UrlRedirect;
 using AeroUrl.Api.Features.UrlShortening;
+using AeroUrl.Api.Messaging;
 using AeroUrl.Api.Security;
 using AeroUrl.Api.Startup;
 using AeroUrl.Application;
@@ -23,6 +24,9 @@ namespace AeroUrl.Api
 
             builder.Services.AddApplication(ReadShortenUrlOptions(builder.Configuration));
             builder.Services.AddInfrastructure(builder.Configuration);
+
+            // Publishes click events to RabbitMQ in the background; the redirect never waits for it (T22).
+            builder.Services.AddHostedService<ClickEventPublisherService>();
 
             // Every error answer is Problem Details (RFC 9457), without internal details.
             builder.Services.AddProblemDetails();

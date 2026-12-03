@@ -6,11 +6,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using Testcontainers.PostgreSql;
+using Testcontainers.RabbitMq;
 using Testcontainers.Redis;
 
 namespace AeroUrl.IntegrationTests.Api
 {
-    // Runs the real Api in memory, with a temporary PostgreSQL and Redis for the test class.
+    // Runs the real Api in memory, with a temporary PostgreSQL, Redis and RabbitMQ for the test class.
     public class ApiFactory : WebApplicationFactory<AeroUrl.Api.Program>, IAsyncLifetime
     {
         public const string PublicBaseUrl = "https://aero.test/";
@@ -22,9 +23,25 @@ namespace AeroUrl.IntegrationTests.Api
 
         private readonly RedisContainer _redis = new RedisBuilder("redis:8").Build();
 
+        private readonly RabbitMqContainer _rabbitMq = new RabbitMqBuilder("rabbitmq:4").Build();
+
+        public string RabbitMqConnectionString
+        {
+            get { return StartsRabbitMq ? _rabbitMq.GetConnectionString() : "amqp://guest:guest@127.0.0.1:1/"; }
+        }
+
+        // False: RabbitMQ points to a closed port, as if it were down.
+        protected virtual bool StartsRabbitMq
+        {
+            get { return true; }
+        }
+
         public async Task InitializeAsync()
         {
-            await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
+            await Task.WhenAll(
+                _postgres.StartAsync(),
+                _redis.StartAsync(),
+                StartsRabbitMq ? _rabbitMq.StartAsync() : Task.CompletedTask);
 
             DbContextOptions<AeroUrlDbContext> options = new DbContextOptionsBuilder<AeroUrlDbContext>()
                 .UseNpgsql(_postgres.GetConnectionString())
@@ -41,6 +58,7 @@ namespace AeroUrl.IntegrationTests.Api
             await DisposeAsync();
             await _postgres.DisposeAsync();
             await _redis.DisposeAsync();
+            await _rabbitMq.DisposeAsync();
         }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -50,6 +68,7 @@ namespace AeroUrl.IntegrationTests.Api
 
             builder.UseSetting("ConnectionStrings:Postgres", _postgres.GetConnectionString());
             builder.UseSetting("ConnectionStrings:Redis", _redis.GetConnectionString());
+            builder.UseSetting("ConnectionStrings:RabbitMq", RabbitMqConnectionString);
             builder.UseSetting("ShortCode:Alphabet", TestAlphabet);
             builder.UseSetting("PublicBaseUrl", PublicBaseUrl);
             builder.UseSetting("RateLimit:KeySecret", "test-secret-with-at-least-32-characters!");
