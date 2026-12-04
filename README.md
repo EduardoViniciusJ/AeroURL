@@ -49,6 +49,13 @@ dotnet user-secrets set "RateLimit:KeySecret" "<texto aleatório com 32 caracter
 dotnet user-secrets set "ConnectionStrings:RabbitMq" "amqp://<usuário>:<senha>@127.0.0.1:5672/"
 ```
 
+O Worker (`backend/src/AeroUrl.Worker`) tem os próprios user-secrets, só com o que ele usa:
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:Postgres" "Host=127.0.0.1;Port=5435;Database=...;Username=...;Password=..."
+dotnet user-secrets set "ConnectionStrings:RabbitMq" "amqp://<usuário>:<senha>@127.0.0.1:5672/"
+```
+
 | Chave | Para quê |
 |---|---|
 | `ConnectionStrings:Postgres` | Conexão com o PostgreSQL |

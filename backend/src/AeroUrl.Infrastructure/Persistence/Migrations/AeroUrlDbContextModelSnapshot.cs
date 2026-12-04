@@ -60,6 +60,25 @@ namespace AeroUrl.Infrastructure.Persistence.Migrations
 
                     b.ToTable("short_urls", (string)null);
                 });
+
+            modelBuilder.Entity("AeroUrl.Infrastructure.Persistence.ProcessedClickEvent", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("processed_at");
+
+                    b.HasKey("EventId")
+                        .HasName("pk_processed_click_events");
+
+                    b.HasIndex("ProcessedAt")
+                        .HasDatabaseName("ix_processed_click_events_processed_at");
+
+                    b.ToTable("processed_click_events", (string)null);
+                });
 #pragma warning restore 612, 618
         }
     }
