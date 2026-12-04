@@ -38,7 +38,8 @@ namespace AeroUrl.Application.Features.UrlShortening
             _cache = cache;
         }
 
-        public async Task<ShortenUrlResult> ExecuteAsync(string url)
+        // ownerId: the logged-in user, or null for an anonymous link (T16).
+        public async Task<ShortenUrlResult> ExecuteAsync(string url, long? ownerId = null)
         {
             // Only the edges are cleaned; the URL is stored exactly as sent (T17).
             string cleanUrl = url?.Trim() ?? string.Empty;
@@ -59,7 +60,7 @@ namespace AeroUrl.Application.Features.UrlShortening
 
             try
             {
-                return await SaveNewAsync(cleanUrl);
+                return await SaveNewAsync(cleanUrl, ownerId);
             }
             catch (DuplicateShortCodeException)
             {
@@ -68,15 +69,15 @@ namespace AeroUrl.Application.Features.UrlShortening
             }
 
             // Second and last attempt. A new collision goes up to the caller.
-            return await SaveNewAsync(cleanUrl);
+            return await SaveNewAsync(cleanUrl, ownerId);
         }
 
-        private async Task<ShortenUrlResult> SaveNewAsync(string originalUrl)
+        private async Task<ShortenUrlResult> SaveNewAsync(string originalUrl, long? ownerId)
         {
             long id = await _idGenerator.GetNextIdAsync();
             string shortCode = _encoder.Encode(id);
 
-            ShortUrl shortUrl = new ShortUrl(id, shortCode, originalUrl, _timeProvider.GetUtcNow());
+            ShortUrl shortUrl = new ShortUrl(id, shortCode, originalUrl, _timeProvider.GetUtcNow(), ownerId);
 
             await _repository.AddAsync(shortUrl);
 

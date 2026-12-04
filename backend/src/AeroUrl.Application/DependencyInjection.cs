@@ -1,3 +1,4 @@
+using AeroUrl.Application.Features.Authentication;
 using AeroUrl.Application.Features.UrlAnalytics;
 using AeroUrl.Application.Features.UrlRedirect;
 using AeroUrl.Application.Features.UrlShortening;
@@ -20,6 +21,7 @@ namespace AeroUrl.Application
             services.AddScoped<ShortenUrlUseCase>();
             services.AddScoped<SyncIdCounterUseCase>();
             services.AddScoped<ResolveShortUrlUseCase>();
+            services.AddScoped<SignInExternalUserUseCase>();
 
             return services;
         }

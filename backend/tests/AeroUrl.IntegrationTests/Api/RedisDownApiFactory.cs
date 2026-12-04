@@ -43,6 +43,12 @@ namespace AeroUrl.IntegrationTests.Api
             builder.UseSetting("ConnectionStrings:RabbitMq", "amqp://guest:guest@127.0.0.1:1/");
             builder.UseSetting("ShortCode:Alphabet", "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
             builder.UseSetting("PublicBaseUrl", ApiFactory.PublicBaseUrl);
+            builder.UseSetting("Authentication:Google:ClientId", "test-google-id");
+            builder.UseSetting("Authentication:Google:ClientSecret", "test-google-secret");
+            builder.UseSetting("Authentication:GitHub:ClientId", "test-github-id");
+            builder.UseSetting("Authentication:GitHub:ClientSecret", "test-github-secret");
+            builder.UseSetting("DataProtection:Certificate", TestCertificates.DataProtectionPfxBase64);
+            builder.UseSetting("DataProtection:CertificatePassword", TestCertificates.Password);
             builder.UseSetting("RateLimit:KeySecret", "test-secret-with-at-least-32-characters!");
 
             builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>());

@@ -1,4 +1,5 @@
 ﻿using AeroUrl.Api.ErrorHandling;
+using AeroUrl.Api.Features.Authentication;
 using AeroUrl.Api.Features.UrlRedirect;
 using AeroUrl.Api.Features.UrlShortening;
 using AeroUrl.Api.Messaging;
@@ -25,6 +26,9 @@ namespace AeroUrl.Api
             builder.Services.AddApplication(ReadShortenUrlOptions(builder.Configuration));
             builder.Services.AddInfrastructure(builder.Configuration);
 
+            // Session cookie with Google and GitHub login (T15).
+            builder.Services.AddAeroUrlAuthentication(builder.Configuration);
+
             // Publishes click events to RabbitMQ in the background; the redirect never waits for it (T22).
             builder.Services.AddHostedService<ClickEventPublisherService>();
 
@@ -41,8 +45,11 @@ namespace AeroUrl.Api
             app.UseStatusCodePages();
             app.UseSecurityHeaders();
             app.UseRequestBodyLimit(MaxRequestBodyBytes);
+            app.UseAuthentication();
+            app.UseAuthorization();
 
             app.MapGet("/", () => "AeroURL is running");
+            app.MapAuthEndpoints();
             app.MapShortenUrlEndpoint();
             app.MapRedirectEndpoint();
 
