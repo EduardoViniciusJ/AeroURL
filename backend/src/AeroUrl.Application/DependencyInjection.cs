@@ -1,3 +1,4 @@
+using AeroUrl.Application.Features.UrlAnalytics;
 using AeroUrl.Application.Features.UrlRedirect;
 using AeroUrl.Application.Features.UrlShortening;
 
@@ -19,6 +20,17 @@ namespace AeroUrl.Application
             services.AddScoped<ShortenUrlUseCase>();
             services.AddScoped<SyncIdCounterUseCase>();
             services.AddScoped<ResolveShortUrlUseCase>();
+
+            return services;
+        }
+
+        // Use cases of the Worker: it only counts clicks, so it does not need the shortening options.
+        public static IServiceCollection AddClickAnalytics(this IServiceCollection services)
+        {
+            services.TryAddSingleton(TimeProvider.System);
+
+            services.AddScoped<RecordClicksUseCase>();
+            services.AddScoped<PurgeProcessedClicksUseCase>();
 
             return services;
         }

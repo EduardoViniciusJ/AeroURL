@@ -36,6 +36,20 @@ namespace AeroUrl.Infrastructure
             return services;
         }
 
+        // What the Worker needs: PostgreSQL and the RabbitMQ address. No Redis and no short code settings.
+        public static IServiceCollection AddClickProcessing(this IServiceCollection services, IConfiguration configuration)
+        {
+            AddPersistence(services, configuration);
+
+            services.AddSingleton(new RabbitMqOptions
+            {
+                ConnectionUri = ReadRabbitMqUri(configuration),
+                ClientName = "aerourl-worker"
+            });
+
+            return services;
+        }
+
         private static void AddPersistence(IServiceCollection services, IConfiguration configuration)
         {
             string connectionString = GetRequiredConnectionString(configuration, PostgresConnectionName);
@@ -44,6 +58,7 @@ namespace AeroUrl.Infrastructure
 
             // Scoped: one instance per request, the same lifetime as the DbContext.
             services.AddScoped<IShortUrlRepository, ShortUrlRepository>();
+            services.AddScoped<IClickCounter, ClickCounter>();
         }
 
         private static void AddCache(IServiceCollection services, IConfiguration configuration)
@@ -110,18 +125,9 @@ namespace AeroUrl.Infrastructure
 
         private static void AddMessaging(IServiceCollection services, IConfiguration configuration)
         {
-            string connectionString = GetRequiredConnectionString(configuration, RabbitMqConnectionName);
-
-            if (!Uri.TryCreate(connectionString, UriKind.Absolute, out Uri? connectionUri)
-                || (connectionUri.Scheme != "amqp" && connectionUri.Scheme != "amqps"))
-            {
-                throw new InvalidOperationException(
-                    $"ConnectionStrings:{RabbitMqConnectionName} must be an amqp:// or amqps:// address.");
-            }
-
             RabbitMqOptions options = new RabbitMqOptions
             {
-                ConnectionUri = connectionUri,
+                ConnectionUri = ReadRabbitMqUri(configuration),
                 ClientName = "aerourl-api"
             };
 
@@ -133,6 +139,20 @@ namespace AeroUrl.Infrastructure
             // Singleton: keeps one RabbitMQ connection open for the whole application.
             services.AddSingleton(options);
             services.AddSingleton<RabbitMqClickPublisher>();
+        }
+
+        private static Uri ReadRabbitMqUri(IConfiguration configuration)
+        {
+            string connectionString = GetRequiredConnectionString(configuration, RabbitMqConnectionName);
+
+            if (!Uri.TryCreate(connectionString, UriKind.Absolute, out Uri? connectionUri)
+                || (connectionUri.Scheme != "amqp" && connectionUri.Scheme != "amqps"))
+            {
+                throw new InvalidOperationException(
+                    $"ConnectionStrings:{RabbitMqConnectionName} must be an amqp:// or amqps:// address.");
+            }
+
+            return connectionUri;
         }
 
         private static void AddShortCodes(IServiceCollection services, IConfiguration configuration)

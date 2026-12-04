@@ -23,7 +23,10 @@ namespace AeroUrl.Infrastructure.Messaging
             {
                 ClickEvent? parsed = JsonSerializer.Deserialize<ClickEvent>(body, Options);
 
-                if (parsed is null || parsed.EventId == Guid.Empty || string.IsNullOrWhiteSpace(parsed.ShortCode))
+                if (parsed is null
+                    || parsed.EventId == Guid.Empty
+                    || string.IsNullOrWhiteSpace(parsed.ShortCode)
+                    || parsed.OccurredAt == default)
                 {
                     return false;
                 }

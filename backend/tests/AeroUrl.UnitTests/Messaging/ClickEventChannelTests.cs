@@ -68,6 +68,7 @@ namespace AeroUrl.UnitTests.Messaging
         [InlineData("{}")]
         [InlineData("{\"eventId\":\"00000000-0000-0000-0000-000000000000\",\"shortCode\":\"abc\",\"occurredAt\":\"2026-01-15T12:00:00Z\"}")]
         [InlineData("{\"eventId\":\"0193b2c4-0000-7000-8000-000000000000\",\"shortCode\":\"\",\"occurredAt\":\"2026-01-15T12:00:00Z\"}")]
+        [InlineData("{\"eventId\":\"0193b2c4-0000-7000-8000-000000000000\",\"shortCode\":\"abc\"}")]
         public void Serializer_InvalidBody_ReturnsFalse(string body)
         {
             Assert.False(ClickEventSerializer.TryDeserialize(Encoding.UTF8.GetBytes(body), out _));
