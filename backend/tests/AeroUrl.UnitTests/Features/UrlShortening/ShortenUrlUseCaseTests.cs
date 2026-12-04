@@ -45,6 +45,16 @@ namespace AeroUrl.UnitTests.Features.UrlShortening
         }
 
         [Fact]
+        public async Task Execute_WithOwner_SavesTheOwner_WithoutOwner_StaysAnonymous()
+        {
+            await _useCase.ExecuteAsync("https://example.com/owned", 42);
+            await _useCase.ExecuteAsync("https://example.com/anonymous");
+
+            Assert.Equal(42, _repository.Links[0].OwnerId);
+            Assert.Null(_repository.Links[1].OwnerId);
+        }
+
+        [Fact]
         public async Task Execute_ValidUrl_StoresLinkInCache()
         {
             ShortenUrlResult result = await _useCase.ExecuteAsync("https://example.com/page");

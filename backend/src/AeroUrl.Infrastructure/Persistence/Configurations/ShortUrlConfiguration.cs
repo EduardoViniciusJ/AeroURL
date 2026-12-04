@@ -39,6 +39,19 @@ namespace AeroUrl.Infrastructure.Persistence.Configurations
             builder.Property(shortUrl => shortUrl.LastClickedAt)
                 .HasColumnName("last_clicked_at");
 
+            // Optional owner (T16). Deleting a user keeps the links, now without owner.
+            builder.Property(shortUrl => shortUrl.OwnerId)
+                .HasColumnName("owner_id");
+
+            builder.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(shortUrl => shortUrl.OwnerId)
+                .HasConstraintName("fk_short_urls_users")
+                .OnDelete(DeleteBehavior.SetNull);
+
+            builder.HasIndex(shortUrl => shortUrl.OwnerId)
+                .HasDatabaseName("ix_short_urls_owner_id");
+
             // Fast lookup by code and last line of defense against duplicate codes.
             builder.HasIndex(shortUrl => shortUrl.ShortCode)
                 .IsUnique()

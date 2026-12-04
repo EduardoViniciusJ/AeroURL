@@ -1,3 +1,6 @@
+using System.Security.Claims;
+
+using AeroUrl.Api.Features.Authentication;
 using AeroUrl.Application.Features.UrlShortening;
 using AeroUrl.Domain.Entities;
 using AeroUrl.Domain.Rules;
@@ -22,9 +25,11 @@ namespace AeroUrl.Api.Features.UrlShortening
         private static async Task<Results<Created<ShortenUrlResponse>, ProblemHttpResult>> HandleAsync(
             ShortenUrlRequest request,
             ShortenUrlUseCase useCase,
-            ShortenUrlOptions options)
+            ShortenUrlOptions options,
+            ClaimsPrincipal user)
         {
-            ShortenUrlResult result = await useCase.ExecuteAsync(request.Url ?? string.Empty);
+            // Public endpoint: with a session the link gets an owner, without one it stays anonymous (T16).
+            ShortenUrlResult result = await useCase.ExecuteAsync(request.Url ?? string.Empty, AuthClaims.GetUserId(user));
 
             if (!result.IsSuccess)
             {

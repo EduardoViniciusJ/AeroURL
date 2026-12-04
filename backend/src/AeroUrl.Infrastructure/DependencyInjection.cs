@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography.X509Certificates;
 
 using AeroUrl.Application.Abstractions.Caching;
 using AeroUrl.Application.Abstractions.Messaging;
@@ -8,8 +9,10 @@ using AeroUrl.Application.Abstractions.ShortCodes;
 using AeroUrl.Infrastructure.Cache;
 using AeroUrl.Infrastructure.Messaging;
 using AeroUrl.Infrastructure.Persistence;
+using AeroUrl.Infrastructure.Security;
 using AeroUrl.Infrastructure.ShortCodes;
 
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,6 +35,16 @@ namespace AeroUrl.Infrastructure
             AddCache(services, configuration);
             AddShortCodes(services, configuration);
             AddMessaging(services, configuration);
+
+            // Session cookie keys in PostgreSQL: a restart or a second instance reads the same cookie (T15).
+            // Encrypted with a certificate kept outside the database: a database leak alone cannot forge cookies.
+            X509Certificate2 keyCertificate = DataProtectionCertificate.Load(configuration);
+
+            services.AddDataProtection()
+                .SetApplicationName("AeroUrl")
+                .PersistKeysToDbContext<AeroUrlDbContext>()
+                .ProtectKeysWithCertificate(keyCertificate)
+                .UnprotectKeysWithAnyCertificate(keyCertificate);
 
             return services;
         }
@@ -59,6 +72,7 @@ namespace AeroUrl.Infrastructure
             // Scoped: one instance per request, the same lifetime as the DbContext.
             services.AddScoped<IShortUrlRepository, ShortUrlRepository>();
             services.AddScoped<IClickCounter, ClickCounter>();
+            services.AddScoped<IUserRepository, UserRepository>();
         }
 
         private static void AddCache(IServiceCollection services, IConfiguration configuration)

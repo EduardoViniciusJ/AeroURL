@@ -25,6 +25,11 @@ namespace AeroUrl.IntegrationTests.Api
 
         private readonly RabbitMqContainer _rabbitMq = new RabbitMqBuilder("rabbitmq:4").Build();
 
+        public string PostgresConnectionString
+        {
+            get { return _postgres.GetConnectionString(); }
+        }
+
         public string RabbitMqConnectionString
         {
             get { return StartsRabbitMq ? _rabbitMq.GetConnectionString() : "amqp://guest:guest@127.0.0.1:1/"; }
@@ -71,9 +76,19 @@ namespace AeroUrl.IntegrationTests.Api
             builder.UseSetting("ConnectionStrings:RabbitMq", RabbitMqConnectionString);
             builder.UseSetting("ShortCode:Alphabet", TestAlphabet);
             builder.UseSetting("PublicBaseUrl", PublicBaseUrl);
+            builder.UseSetting("Authentication:Google:ClientId", "test-google-id");
+            builder.UseSetting("Authentication:Google:ClientSecret", "test-google-secret");
+            builder.UseSetting("Authentication:GitHub:ClientId", "test-github-id");
+            builder.UseSetting("Authentication:GitHub:ClientSecret", "test-github-secret");
+            builder.UseSetting("DataProtection:Certificate", TestCertificates.DataProtectionPfxBase64);
+            builder.UseSetting("DataProtection:CertificatePassword", TestCertificates.Password);
             builder.UseSetting("RateLimit:KeySecret", "test-secret-with-at-least-32-characters!");
 
-            builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>());
+            builder.ConfigureServices(services =>
+            {
+                services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>();
+                services.AddSingleton<IStartupFilter, TestSignInStartupFilter>();
+            });
         }
     }
 }

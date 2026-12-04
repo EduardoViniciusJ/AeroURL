@@ -13,6 +13,21 @@ namespace AeroUrl.UnitTests.Entities
             new DateTimeOffset(2026, 1, 15, 12, 0, 0, TimeSpan.Zero);
 
         [Fact]
+        public void Constructor_WithoutOwner_IsAnonymous()
+        {
+            Assert.Null(new ShortUrl(1, ValidCode, ValidUrl, CreatedAt).OwnerId);
+            Assert.Equal(42, new ShortUrl(1, ValidCode, ValidUrl, CreatedAt, 42).OwnerId);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        public void Constructor_InvalidOwner_Throws(long ownerId)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new ShortUrl(1, ValidCode, ValidUrl, CreatedAt, ownerId));
+        }
+
+        [Fact]
         public void Constructor_ValidData_SetsProperties()
         {
             ShortUrl shortUrl = new ShortUrl(1, ValidCode, ValidUrl, CreatedAt);

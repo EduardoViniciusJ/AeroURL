@@ -47,7 +47,15 @@ dotnet user-secrets set "ConnectionStrings:Postgres" "Host=127.0.0.1;Port=5435;D
 dotnet user-secrets set "ShortCode:Alphabet" "<alfabeto próprio, embaralhado, sem repetir caracteres>"
 dotnet user-secrets set "RateLimit:KeySecret" "<texto aleatório com 32 caracteres ou mais>"
 dotnet user-secrets set "ConnectionStrings:RabbitMq" "amqp://<usuário>:<senha>@127.0.0.1:5672/"
+dotnet user-secrets set "Authentication:Google:ClientId" "<client id do Google>"
+dotnet user-secrets set "Authentication:Google:ClientSecret" "<client secret do Google>"
+dotnet user-secrets set "Authentication:GitHub:ClientId" "<client id do GitHub>"
+dotnet user-secrets set "Authentication:GitHub:ClientSecret" "<client secret do GitHub>"
+dotnet user-secrets set "DataProtection:Certificate" "<PFX em base64 que criptografa as chaves do cookie>"
+dotnet user-secrets set "DataProtection:CertificatePassword" "<senha do PFX>"
 ```
+
+O login usa o perfil `https` (`https://localhost:7025`); as URLs de retorno cadastradas nos provedores são `https://localhost:7025/signin-google` e `https://localhost:7025/signin-github`.
 
 O Worker (`backend/src/AeroUrl.Worker`) tem os próprios user-secrets, só com o que ele usa:
 
