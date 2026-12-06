@@ -3,7 +3,7 @@
 API de encurtamento de URLs em .NET 10, construída do zero como estudo de system design, performance, arquitetura e mensageria.
 
 ## Status
-**Planejamento concluído; implementação não iniciada.** O andamento está em [TASKS.md](TASKS.md). Os comandos abaixo passam a funcionar conforme as tarefas T01 e T02 forem concluídas.
+**Em desenvolvimento.** Encurtar, redirecionar, contar cliques, login com Google/GitHub e estatísticas funcionam; tudo roda no Docker Compose atrás do Traefik com 2 instâncias da API.
 
 ## Funcionalidades
 - Login com Google ou GitHub (OAuth).
@@ -19,7 +19,7 @@ API de encurtamento de URLs em .NET 10, construída do zero como estudo de syste
 | Banco | PostgreSQL com EF Core |
 | Cache e IDs | Redis |
 | Mensageria | RabbitMQ |
-| Load balancer | NGINX |
+| Proxy reverso e load balancer | Traefik (o mesmo que o Dokploy usa) |
 | Testes | xUnit, Testcontainers, BenchmarkDotNet |
 | CI | GitHub Actions |
 
@@ -29,17 +29,16 @@ API de encurtamento de URLs em .NET 10, construída do zero como estudo de syste
 - Credenciais OAuth de um app no Google e de um no GitHub (para o login)
 
 ## Configuração
-Copie `.env.example` para `.env` e preencha. Nunca commite o `.env`. Os nomes finais das variáveis são definidos nas tarefas T02 e T16; a lista esperada é:
+Há dois jeitos de rodar, e cada um lê os segredos de um lugar. **Nenhum segredo vai para o repositório.**
 
-| Variável | Para quê |
+| Jeito | Segredos em |
 |---|---|
-| Usuário, senha e nome do banco PostgreSQL | Persistência |
-| Endereço do Redis | Cache e geração de ID |
-| Endereço, usuário e senha do RabbitMQ | Eventos de clique |
-| Client ID e client secret do Google | Login |
-| Client ID e client secret do GitHub | Login |
+| Tudo no Docker (`docker compose up`) | `.env`, copiado de `.env.example` (os nomes estão lá, os valores não) |
+| Api e Worker com `dotnet run` | user-secrets, abaixo |
 
-Segredos da Api ficam no user-secrets (nunca no repositório):
+As senhas do PostgreSQL e do RabbitMQ não podem ter `:` `@` `/` `?` `#`, porque entram dentro de endereços de conexão.
+
+Segredos da Api no user-secrets:
 
 ```bash
 cd backend/src/AeroUrl.Api
@@ -73,11 +72,29 @@ dotnet user-secrets set "ConnectionStrings:RabbitMq" "amqp://<usuário>:<senha>@
 Sem qualquer uma delas, a Api não sobe e diz qual falta.
 
 ## Como executar
+
+### Tudo no Docker (como em produção)
 ```bash
-docker compose up -d                          # PostgreSQL, Redis e RabbitMQ
-dotnet run --project backend/src/AeroUrl.Api
+docker compose up -d --build
+```
+Sobe o Traefik, aplica as migrations (serviço `migrate`, que roda uma vez e termina), 2 instâncias da API, o Worker, o PostgreSQL, o Redis e o RabbitMQ. Acesse `https://localhost:7025`: o certificado local é autoassinado, então o navegador avisa na primeira vez. A API não tem porta própria; só o Traefik recebe tráfego.
+
+```
+Navegador ─HTTPS─► Traefik (:7025) ─► API #1 ┐
+                   round robin     └► API #2 ┴─► PostgreSQL, Redis, RabbitMQ ─► Worker
+```
+
+A API só confia no IP e no protocolo encaminhados (`X-Forwarded-For`, `X-Forwarded-Proto`) quando a conexão vem da rede listada em `ForwardedHeaders:KnownNetworks`. No Compose é o endereço fixo do Traefik; sem essa configuração, ninguém é confiável.
+
+O aviso `libgssapi_krb5.so.2` no log vem do driver do PostgreSQL procurando Kerberos, que a imagem mínima não tem e o projeto não usa.
+
+### Desenvolvimento (Api e Worker fora do Docker)
+```bash
+docker compose up -d postgres redis rabbitmq
+dotnet run --project backend/src/AeroUrl.Api --launch-profile https
 dotnet run --project backend/src/AeroUrl.Worker
 ```
+O Traefik e o `dotnet run` com o perfil `https` usam a mesma porta (7025): rode um de cada vez.
 
 ## Como testar
 ```bash
@@ -94,12 +111,12 @@ AeroURL/
 │   │   ├── AeroUrl.Domain/          entidades e regras
 │   │   ├── AeroUrl.Application/     use cases e interfaces
 │   │   ├── AeroUrl.Infrastructure/  PostgreSQL, Redis, RabbitMQ
-│   │   ├── AeroUrl.Api/             endpoints por feature
-│   │   └── AeroUrl.Worker/          consumidor de eventos de clique
+│   │   ├── AeroUrl.Api/             endpoints por feature (Dockerfile da API e das migrations)
+│   │   └── AeroUrl.Worker/          consumidor de eventos de clique (Dockerfile)
 │   └── tests/
 │       ├── AeroUrl.UnitTests/
 │       └── AeroUrl.IntegrationTests/
-└── frontend/                        fora do escopo atual
+└── frontend/                        interface web (planejada, T34)
 ```
 
 ## Documentação

@@ -33,6 +33,9 @@ namespace AeroUrl.Api
             // Publishes click events to RabbitMQ in the background; the redirect never waits for it (T22).
             builder.Services.AddHostedService<ClickEventPublisherService>();
 
+            // Real client IP and scheme behind Traefik, trusted only from the configured proxy networks (T26).
+            builder.Services.AddAeroUrlForwardedHeaders(builder.Configuration);
+
             // Every error answer is Problem Details (RFC 9457), without internal details.
             builder.Services.AddProblemDetails();
             builder.Services.AddExceptionHandler<DependencyUnavailableExceptionHandler>();
@@ -42,6 +45,7 @@ namespace AeroUrl.Api
             // Recovery A: the counter is fixed before the first request.
             await IdCounterStartup.RunAsync(app.Services);
 
+            app.UseAeroUrlForwardedHeaders(app.Configuration);
             app.UseExceptionHandler();
             app.UseStatusCodePages();
             app.UseSecurityHeaders();
