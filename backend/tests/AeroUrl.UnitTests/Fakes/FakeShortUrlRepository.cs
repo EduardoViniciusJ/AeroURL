@@ -50,6 +50,13 @@ namespace AeroUrl.UnitTests.Fakes
             return Task.FromResult(_links.SingleOrDefault(link => link.ShortCode == shortCode));
         }
 
+        public Task<ShortUrl?> GetByShortCodeAndOwnerAsync(string shortCode, long ownerId)
+        {
+            GetCalls++;
+
+            return Task.FromResult(_links.SingleOrDefault(link => link.ShortCode == shortCode && link.OwnerId == ownerId));
+        }
+
         public Task<long> GetMaxIdAsync()
         {
             long maxId = _links.Count == 0 ? 0 : _links.Max(link => link.Id);

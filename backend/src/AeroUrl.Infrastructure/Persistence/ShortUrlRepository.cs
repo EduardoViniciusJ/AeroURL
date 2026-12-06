@@ -43,6 +43,14 @@ namespace AeroUrl.Infrastructure.Persistence
                 .SingleOrDefaultAsync(shortUrl => shortUrl.ShortCode == shortCode);
         }
 
+        // One query with both filters: "not yours" and "does not exist" give the same answer (T25).
+        public async Task<ShortUrl?> GetByShortCodeAndOwnerAsync(string shortCode, long ownerId)
+        {
+            return await _context.ShortUrls
+                .AsNoTracking()
+                .SingleOrDefaultAsync(shortUrl => shortUrl.ShortCode == shortCode && shortUrl.OwnerId == ownerId);
+        }
+
         public async Task<long> GetMaxIdAsync()
         {
             // The cast to long? makes MAX return null on an empty table instead of throwing.

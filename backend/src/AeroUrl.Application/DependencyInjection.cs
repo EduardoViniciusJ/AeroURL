@@ -22,6 +22,7 @@ namespace AeroUrl.Application
             services.AddScoped<SyncIdCounterUseCase>();
             services.AddScoped<ResolveShortUrlUseCase>();
             services.AddScoped<SignInExternalUserUseCase>();
+            services.AddScoped<GetLinkStatsUseCase>();
 
             return services;
         }

@@ -94,6 +94,20 @@ namespace AeroUrl.IntegrationTests.Persistence
         }
 
         [Fact]
+        public async Task GetByShortCodeAndOwner_OnlyTheOwnerFindsTheLink()
+        {
+            long ownerId = await AddUserAsync("Ana");
+            long otherUserId = await AddUserAsync("Bruno");
+            await AddAsync(new ShortUrl(1, "owned1", "https://example.com/owned", CreatedAt, ownerId));
+            await AddAsync(new ShortUrl(2, "anon01", "https://example.com/anonymous", CreatedAt));
+
+            Assert.NotNull(await GetByShortCodeAndOwnerAsync("owned1", ownerId));
+            Assert.Null(await GetByShortCodeAndOwnerAsync("owned1", otherUserId));
+            Assert.Null(await GetByShortCodeAndOwnerAsync("anon01", ownerId));
+            Assert.Null(await GetByShortCodeAndOwnerAsync("zzzzzz", ownerId));
+        }
+
+        [Fact]
         public async Task GetMaxId_EmptyTable_ReturnsZero()
         {
             long maxId = await GetMaxIdAsync();
@@ -129,6 +143,27 @@ namespace AeroUrl.IntegrationTests.Persistence
             {
                 ShortUrlRepository repository = new ShortUrlRepository(context);
                 return await repository.GetByShortCodeAsync(shortCode);
+            }
+        }
+
+        private async Task<ShortUrl?> GetByShortCodeAndOwnerAsync(string shortCode, long ownerId)
+        {
+            using (AeroUrlDbContext context = _fixture.CreateContext())
+            {
+                ShortUrlRepository repository = new ShortUrlRepository(context);
+                return await repository.GetByShortCodeAndOwnerAsync(shortCode, ownerId);
+            }
+        }
+
+        private async Task<long> AddUserAsync(string displayName)
+        {
+            using (AeroUrlDbContext context = _fixture.CreateContext())
+            {
+                User user = new User(displayName, CreatedAt);
+                context.Users.Add(user);
+                await context.SaveChangesAsync();
+
+                return user.Id;
             }
         }
 
