@@ -25,12 +25,18 @@ namespace AeroUrl.IntegrationTests.Api
 
         private readonly RabbitMqContainer _rabbitMq = new RabbitMqBuilder("rabbitmq:4").Build();
 
-        public string PostgresConnectionString
+        // Virtual: a second Api instance (SecondApiInstanceFactory) points to the same services.
+        public virtual string PostgresConnectionString
         {
             get { return _postgres.GetConnectionString(); }
         }
 
-        public string RabbitMqConnectionString
+        public virtual string RedisConnectionString
+        {
+            get { return _redis.GetConnectionString(); }
+        }
+
+        public virtual string RabbitMqConnectionString
         {
             get { return StartsRabbitMq ? _rabbitMq.GetConnectionString() : "amqp://guest:guest@127.0.0.1:1/"; }
         }
@@ -71,8 +77,8 @@ namespace AeroUrl.IntegrationTests.Api
             // "Testing" skips appsettings.Development.json and the developer's user-secrets.
             builder.UseEnvironment("Testing");
 
-            builder.UseSetting("ConnectionStrings:Postgres", _postgres.GetConnectionString());
-            builder.UseSetting("ConnectionStrings:Redis", _redis.GetConnectionString());
+            builder.UseSetting("ConnectionStrings:Postgres", PostgresConnectionString);
+            builder.UseSetting("ConnectionStrings:Redis", RedisConnectionString);
             builder.UseSetting("ConnectionStrings:RabbitMq", RabbitMqConnectionString);
             builder.UseSetting("ShortCode:Alphabet", TestAlphabet);
             builder.UseSetting("PublicBaseUrl", PublicBaseUrl);

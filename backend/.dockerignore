@@ -1,0 +1,10 @@
+# Only the source code goes into the image build.
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+tests/
+
+# Local settings stay on the developer machine; containers get their settings from environment variables.
+**/appsettings.Development.json
+**/Properties/launchSettings.json

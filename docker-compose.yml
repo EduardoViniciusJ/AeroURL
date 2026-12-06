@@ -1,4 +1,99 @@
+name: aerourl
+
+# Everything runs with "docker compose up -d --build": Traefik in front, 2 Api instances, the Worker,
+# PostgreSQL, Redis and RabbitMQ. Secrets come from the .env file (see .env.example), never from this file.
+
+x-postgres-connection: &postgres-connection "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+x-rabbitmq-connection: &rabbitmq-connection "amqp://${RABBITMQ_DEFAULT_USER}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672/"
+
 services:
+  # Reverse proxy and load balancer (T26). Ends HTTPS and spreads requests over the Api instances (round robin).
+  traefik:
+    image: traefik:v3.6
+    container_name: aerourl-traefik
+    command:
+      - --providers.docker=true
+      # Only containers with the label traefik.enable=true are published.
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=aerourl_default
+      # Same address as "dotnet run" with the https profile, so the OAuth callbacks stay the same.
+      - --entrypoints.websecure.address=:7025
+    ports:
+      - "127.0.0.1:7025:7025"
+    volumes:
+      # Read-only: Traefik only watches which containers exist.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      default:
+        # Fixed address: the Api trusts forwarded headers only from it (ForwardedHeaders:KnownNetworks).
+        ipv4_address: 172.29.0.10
+
+  # Applies the EF Core migrations once and exits; the Api and the Worker start only after it succeeds.
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: src/AeroUrl.Api/Dockerfile
+      target: migrations
+    image: aerourl-migrate
+    environment:
+      ConnectionStrings__Postgres: *postgres-connection
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: src/AeroUrl.Api/Dockerfile
+      target: api
+    image: aerourl-api
+    deploy:
+      replicas: 2
+    # No "ports": only Traefik reaches the Api.
+    environment:
+      ConnectionStrings__Postgres: *postgres-connection
+      ConnectionStrings__Redis: "redis:6379"
+      ConnectionStrings__RabbitMq: *rabbitmq-connection
+      PublicBaseUrl: "https://localhost:7025/"
+      ForwardedHeaders__KnownNetworks__0: "172.29.0.10/32"
+      ShortCode__Alphabet: ${SHORTCODE_ALPHABET}
+      RateLimit__KeySecret: ${RATE_LIMIT_KEY_SECRET}
+      Authentication__Google__ClientId: ${GOOGLE_CLIENT_ID}
+      Authentication__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET}
+      Authentication__GitHub__ClientId: ${GITHUB_CLIENT_ID}
+      Authentication__GitHub__ClientSecret: ${GITHUB_CLIENT_SECRET}
+      # The same certificate in every instance: a cookie made by one is read by the other (T26).
+      DataProtection__Certificate: ${DATA_PROTECTION_CERTIFICATE}
+      DataProtection__CertificatePassword: ${DATA_PROTECTION_CERTIFICATE_PASSWORD}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.aerourl.rule=Host(`localhost`)
+      - traefik.http.routers.aerourl.entrypoints=websecure
+      - traefik.http.routers.aerourl.tls=true
+      - traefik.http.services.aerourl.loadbalancer.server.port=8080
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: src/AeroUrl.Worker/Dockerfile
+    image: aerourl-worker
+    environment:
+      ConnectionStrings__Postgres: *postgres-connection
+      ConnectionStrings__RabbitMq: *rabbitmq-connection
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
   postgres:
     image: postgres:17
     container_name: aerourl-postgres
@@ -6,6 +101,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
+    # Published only on this machine, for "dotnet run" and database tools.
     ports:
       - "127.0.0.1:5435:5432"
     volumes:
@@ -29,7 +125,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-  
+
   rabbitmq:
     image: rabbitmq:4-management
     container_name: aerourl-rabbitmq
@@ -47,6 +143,12 @@ services:
       interval: 10s
       timeout: 10s
       retries: 5
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.29.0.0/24
 
 volumes:
   postgres_data:
