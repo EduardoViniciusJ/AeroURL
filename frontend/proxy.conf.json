@@ -1,0 +1,14 @@
+{
+  "/api": {
+    "target": "https://localhost:7025",
+    "secure": false
+  },
+  "/signin-google": {
+    "target": "https://localhost:7025",
+    "secure": false
+  },
+  "/signin-github": {
+    "target": "https://localhost:7025",
+    "secure": false
+  }
+}

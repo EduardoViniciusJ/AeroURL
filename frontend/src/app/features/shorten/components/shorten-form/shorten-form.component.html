@@ -1,0 +1,52 @@
+<form class="mx-auto w-full max-w-2xl" (submit)="$event.preventDefault(); submit()" novalidate>
+  <div class="flex flex-col gap-3 sm:flex-row">
+    <label class="input input-lg w-full border-base-300 bg-base-200">
+      <app-icon name="link" class="text-base-content/50" />
+      <input
+        type="text"
+        inputmode="url"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Cole sua URL longa aqui"
+        aria-label="URL para encurtar"
+        [attr.maxlength]="maxLength"
+        [attr.aria-invalid]="error() ? true : null"
+        aria-describedby="shorten-message"
+        [formControl]="url"
+      />
+    </label>
+    <button class="btn btn-primary btn-lg" type="submit" [disabled]="loading()">
+      @if (loading()) {
+        <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+        Encurtando
+      } @else {
+        Encurtar
+        <app-icon name="arrow-right" />
+      }
+    </button>
+  </div>
+
+  <div id="shorten-message" class="mt-4 min-h-6" aria-live="polite">
+    @if (error(); as message) {
+      <p class="text-sm text-error" role="alert">{{ message }}</p>
+    } @else if (result(); as link) {
+      <div
+        class="flex flex-col items-center justify-between gap-3 rounded-box border border-primary/40 bg-base-200 p-4 text-left sm:flex-row"
+      >
+        <div class="min-w-0">
+          <a
+            class="link font-semibold text-primary link-hover"
+            [href]="link.shortUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ link.shortUrl }}</a
+          >
+          <p class="truncate text-sm text-base-content/60" [title]="link.originalUrl">
+            {{ link.originalUrl }}
+          </p>
+        </div>
+        <app-copy-button [text]="link.shortUrl" />
+      </div>
+    }
+  </div>
+</form>

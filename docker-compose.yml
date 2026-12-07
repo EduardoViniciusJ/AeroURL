@@ -1,6 +1,6 @@
 name: aerourl
 
-# Everything runs with "docker compose up -d --build": Traefik in front, 2 Api instances, the Worker,
+# Everything runs with "docker compose up -d --build": Traefik in front, the frontend, 2 Api instances, the Worker,
 # PostgreSQL, Redis and RabbitMQ. Secrets come from the .env file (see .env.example), never from this file.
 
 x-postgres-connection: &postgres-connection "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
@@ -89,6 +89,23 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+
+  # Frontend (T37): static files served by nginx without root. Same domain as the Api, so the session cookie
+  # and the OAuth return work without CORS. Traefik sends the screens here and every other path to the Api.
+  web:
+    build:
+      context: ./frontend
+    image: aerourl-web
+    labels:
+      - traefik.enable=true
+      # Screens are "/" and "/app/..."; built files have a dot in the name (main-XXXX.js) or live in /media.
+      # Short codes are letters and digits only, at least 6 long, so they never match this rule.
+      - traefik.http.routers.aerourl-web.rule=Host(`localhost`) && (Path(`/`) || Path(`/app`) || PathPrefix(`/app/`) || PathPrefix(`/media/`) || PathRegexp(`^/[^/]+\.[A-Za-z0-9]+$`))
+      # Higher than the Api router, which takes everything else on the host.
+      - traefik.http.routers.aerourl-web.priority=100
+      - traefik.http.routers.aerourl-web.entrypoints=websecure
+      - traefik.http.routers.aerourl-web.tls=true
+      - traefik.http.services.aerourl-web.loadbalancer.server.port=8080
 
   worker:
     build:

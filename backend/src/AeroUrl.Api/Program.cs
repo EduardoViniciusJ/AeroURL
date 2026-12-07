@@ -59,7 +59,6 @@ namespace AeroUrl.Api
             app.UseCsrfHeaderCheck();
             app.UseAuthorization();
 
-            app.MapGet("/", () => "AeroURL is running");
             app.MapHealthEndpoints();
             app.MapAuthEndpoints();
             app.MapShortenUrlEndpoint();
