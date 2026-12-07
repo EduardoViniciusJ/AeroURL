@@ -1,0 +1,87 @@
+<section class="mx-auto max-w-3xl px-6 pt-16 pb-16 text-center sm:pt-24">
+  @if (loginFailed()) {
+    <div role="alert" class="alert alert-warning mx-auto mb-10 max-w-xl text-left">
+      <span>Não foi possível entrar. Tente de novo ou use a outra conta.</span>
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        aria-label="Fechar aviso"
+        (click)="loginFailed.set(false)"
+      >
+        Fechar
+      </button>
+    </div>
+  }
+
+  <h1 class="text-5xl font-extrabold tracking-tight text-balance sm:text-6xl">
+    Links curtos,
+    <span class="relative whitespace-nowrap text-primary">
+      rápidos
+      <svg
+        class="absolute -bottom-2 left-0 h-3 w-full text-primary/70"
+        viewBox="0 0 200 12"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path
+          d="M2 9 C 50 2, 150 2, 198 8"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+          stroke-linecap="round"
+        />
+      </svg>
+    </span>
+    e seus
+  </h1>
+
+  <p class="mx-auto mt-6 max-w-xl text-lg text-base-content/70">
+    Cole uma URL longa, receba um link curto e acompanhe quantas pessoas clicaram.
+  </p>
+
+  <div class="relative mt-14">
+    @if (auth.status() === 'anonymous') {
+      <p
+        class="absolute -top-9 left-2 flex items-end gap-1 text-sm text-base-content/60 italic sm:left-6"
+        aria-hidden="true"
+      >
+        funciona sem login
+        <svg class="h-6 w-6 text-primary/80" viewBox="0 0 24 24" fill="none">
+          <path
+            d="M3 4c6 0 10 3 11 12m0 0-3-3m3 3 3-3"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </p>
+    }
+    <app-shorten-form (shortened)="onShortened($event)" />
+  </div>
+</section>
+
+@switch (auth.status()) {
+  @case ('authenticated') {
+    <app-my-links-panel />
+  }
+  @case ('anonymous') {
+    <section class="mx-auto w-full max-w-3xl px-6 pb-24">
+      <div class="rounded-box border border-base-300 bg-base-200 p-8 text-center">
+        <h2 class="text-xl font-bold">Quer ver e gerenciar seus links?</h2>
+        <p class="mt-2 text-sm text-base-content/70">
+          Encurtar funciona sem conta. Entrando, cada link novo fica salvo com os cliques, e você
+          pode excluir quando quiser.
+        </p>
+        <div class="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+          @for (provider of providers; track provider.id) {
+            <a class="btn btn-outline" [href]="auth.loginUrl(provider.id)">
+              <app-icon [name]="provider.id === 'google' ? 'brand-google' : 'brand-github'" />
+              Entrar com {{ provider.label }}
+            </a>
+          }
+        </div>
+      </div>
+    </section>
+  }
+}
