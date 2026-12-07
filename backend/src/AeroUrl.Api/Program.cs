@@ -26,7 +26,9 @@ namespace AeroUrl.Api
             // Does not tell attackers which web server is running.
             builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 
-            builder.Services.AddApplication(ReadShortenUrlOptions(builder.Configuration));
+            ShortenUrlOptions shortenUrlOptions = ReadShortenUrlOptions(builder.Configuration);
+
+            builder.Services.AddApplication(shortenUrlOptions);
             builder.Services.AddInfrastructure(builder.Configuration);
 
             // Session cookie with Google and GitHub login (T15).
@@ -54,6 +56,10 @@ namespace AeroUrl.Api
             app.UseExceptionHandler();
             app.UseStatusCodePages();
             app.UseSecurityHeaders();
+
+            // Behind Vercel in production: only requests with the shared secret, host from PublicBaseUrl (T42).
+            app.UseEdgeProxyGate(app.Configuration, shortenUrlOptions.PublicBaseUrl);
+
             app.UseRequestBodyLimit(MaxRequestBodyBytes);
             app.UseAuthentication();
             app.UseCsrfHeaderCheck();

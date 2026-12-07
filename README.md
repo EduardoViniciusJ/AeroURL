@@ -133,6 +133,20 @@ For `dotnet run`, the API and the Worker read the same settings from user-secret
 
 Traefik uses only `/health/live` on purpose: a database outage hits every instance at once, and taking them all out would bring the whole site down.
 
+## Production
+
+The frontend runs on **Vercel**; the API, the Worker, PostgreSQL, Redis and RabbitMQ run on a VPS with **Dokploy** ([docker-compose.prod.yml](docker-compose.prod.yml)).
+
+```
+Browser ──► aerourl.vercel.app ── /, /app/*, built files ──► Vercel CDN
+                    └── /api/*, /signin-*, /{code} + X-Origin-Secret ──► Traefik (Dokploy) ──► API ×2
+```
+
+- The browser sees a single domain, so the session cookie, OAuth and the CSRF header work without CORS.
+- Vercel adds a secret header to every forwarded request; the API answers 404 to anything without it, so nobody skips Vercel by calling the server directly.
+- Scheme and host come from `PUBLIC_BASE_URL`: the OAuth return goes to the Vercel domain, not to the server's.
+- Every API answer is `Cache-Control: no-store`, so the CDN never keeps one user's data or a deleted link.
+
 ## Project layout
 
 ```
