@@ -72,6 +72,16 @@ services:
       - traefik.http.routers.aerourl.entrypoints=websecure
       - traefik.http.routers.aerourl.tls=true
       - traefik.http.services.aerourl.loadbalancer.server.port=8080
+      # Health check (T28): an instance that stops answering /health/live leaves the balancing until it answers again.
+      # /health/live touches no database, so checking every 2 s is cheap; a hung instance is out in about 3 s.
+      - traefik.http.services.aerourl.loadbalancer.healthcheck.path=/health/live
+      - traefik.http.services.aerourl.loadbalancer.healthcheck.interval=2s
+      - traefik.http.services.aerourl.loadbalancer.healthcheck.timeout=1s
+      # An instance that is shutting down refuses new connections: Traefik sends that request to the other one.
+      # Traefik retries only when no answer came back. In the rare case of an instance dying mid-request,
+      # a POST may run twice (at worst one extra short link).
+      - traefik.http.middlewares.aerourl-retry.retry.attempts=2
+      - traefik.http.routers.aerourl.middlewares=aerourl-retry
     depends_on:
       migrate:
         condition: service_completed_successfully
