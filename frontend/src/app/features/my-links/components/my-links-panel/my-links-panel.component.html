@@ -1,0 +1,128 @@
+<section class="mx-auto w-full max-w-3xl px-6 pb-24" aria-labelledby="my-links-title">
+  <div class="mb-4 flex items-end justify-between gap-4">
+    <h2 id="my-links-title" class="text-2xl font-bold tracking-tight">Meus links</h2>
+    @if (store.loaded() && store.items().length > 0) {
+      <span class="text-sm text-base-content/60">
+        {{ store.items().length }}{{ store.hasMore() ? '+' : '' }}
+        {{ store.items().length === 1 && !store.hasMore() ? 'link' : 'links' }}
+      </span>
+    }
+  </div>
+
+  @if (store.error(); as message) {
+    <div role="alert" class="alert alert-error alert-soft mb-4">
+      <span>{{ message }}</span>
+      <button type="button" class="btn btn-sm" (click)="store.loadFirstPage()">
+        Tentar de novo
+      </button>
+    </div>
+  }
+
+  @if (!store.loaded() && store.loading()) {
+    <ul class="space-y-3" aria-busy="true" aria-label="Carregando seus links">
+      @for (placeholder of [1, 2, 3]; track placeholder) {
+        <li class="skeleton h-24 rounded-box"></li>
+      }
+    </ul>
+  } @else if (store.loaded() && store.items().length === 0) {
+    <div class="rounded-box border border-dashed border-base-300 p-8 text-center">
+      <p class="font-semibold">Você ainda não tem links.</p>
+      <p class="mt-1 text-sm text-base-content/60">
+        Encurte uma URL acima: ela aparece aqui com os cliques.
+      </p>
+    </div>
+  } @else {
+    <ul class="space-y-3">
+      @for (link of store.items(); track link.shortCode) {
+        <li
+          class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-200 p-4 sm:flex-row sm:items-center"
+        >
+          <div class="min-w-0 flex-1">
+            <a
+              class="link font-semibold text-primary link-hover"
+              [href]="link.shortUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              >{{ link.shortUrl }}</a
+            >
+            <p class="truncate text-sm text-base-content/70" [title]="link.originalUrl">
+              {{ link.originalUrl }}
+            </p>
+            <p class="mt-1 text-xs text-base-content/50">
+              <strong class="text-base-content/80">{{ formatClicks(link.clickCount) }}</strong>
+              ·
+              @if (link.lastClickedAt; as lastClick) {
+                último em {{ formatDateTime(lastClick) }}
+              } @else {
+                sem cliques ainda
+              }
+              · criado em {{ formatDateTime(link.createdAt) }}
+            </p>
+          </div>
+
+          <div class="flex shrink-0 gap-2">
+            <app-copy-button [text]="link.shortUrl" />
+            <button
+              type="button"
+              class="btn btn-sm btn-ghost text-error"
+              [attr.aria-label]="'Excluir ' + link.shortUrl"
+              (click)="askDelete(link)"
+            >
+              <app-icon name="trash" [size]="16" />
+              <span class="hidden sm:inline">Excluir</span>
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+
+    @if (store.hasMore()) {
+      <div class="mt-6 text-center">
+        <button
+          type="button"
+          class="btn btn-outline"
+          [disabled]="store.loading()"
+          (click)="store.loadMore()"
+        >
+          @if (store.loading()) {
+            <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+          }
+          Carregar mais
+        </button>
+      </div>
+    }
+  }
+
+  <dialog #confirmDialog class="modal" aria-labelledby="delete-title" (close)="onDialogClosed()">
+    <div class="modal-box">
+      <h3 id="delete-title" class="text-lg font-bold">Excluir este link?</h3>
+      @if (pendingDelete(); as link) {
+        <p class="mt-3 break-all font-semibold text-primary">{{ link.shortUrl }}</p>
+        <p class="mt-2 text-sm text-base-content/70">
+          Quem abrir o link vai ver "não encontrado". Os {{ formatClicks(link.clickCount) }} somem
+          junto. Isso não pode ser desfeito.
+        </p>
+      }
+      @if (deleteError(); as message) {
+        <p class="mt-3 text-sm text-error" role="alert">{{ message }}</p>
+      }
+      <div class="modal-action">
+        <button type="button" class="btn btn-ghost" (click)="closeDialog()">Cancelar</button>
+        <button
+          type="button"
+          class="btn btn-error"
+          [disabled]="deleting()"
+          (click)="confirmDelete()"
+        >
+          @if (deleting()) {
+            <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+          }
+          Excluir
+        </button>
+      </div>
+    </div>
+    <form method="dialog" class="modal-backdrop">
+      <button type="submit" aria-label="Cancelar">fechar</button>
+    </form>
+  </dialog>
+</section>
