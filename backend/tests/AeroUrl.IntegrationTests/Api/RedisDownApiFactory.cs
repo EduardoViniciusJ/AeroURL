@@ -14,6 +14,11 @@ namespace AeroUrl.IntegrationTests.Api
     {
         private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17").Build();
 
+        public string PostgresConnectionString
+        {
+            get { return _postgres.GetConnectionString(); }
+        }
+
         public async Task InitializeAsync()
         {
             await _postgres.StartAsync();
@@ -51,7 +56,13 @@ namespace AeroUrl.IntegrationTests.Api
             builder.UseSetting("DataProtection:CertificatePassword", TestCertificates.Password);
             builder.UseSetting("RateLimit:KeySecret", "test-secret-with-at-least-32-characters!");
 
-            builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>());
+            builder.ConfigureServices(services =>
+            {
+                services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>();
+
+                // Signing in only needs PostgreSQL, so the owner's routes can be tested with Redis down (T29).
+                services.AddSingleton<IStartupFilter, TestSignInStartupFilter>();
+            });
         }
     }
 }

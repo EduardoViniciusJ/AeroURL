@@ -57,6 +57,28 @@ namespace AeroUrl.UnitTests.Fakes
             return Task.FromResult(_links.SingleOrDefault(link => link.ShortCode == shortCode && link.OwnerId == ownerId));
         }
 
+        public int DeleteCalls { get; private set; }
+
+        public Task<IReadOnlyList<ShortUrl>> ListByOwnerAsync(long ownerId, long? beforeId, int count)
+        {
+            IReadOnlyList<ShortUrl> page = _links
+                .Where(link => link.OwnerId == ownerId && (beforeId is null || link.Id < beforeId))
+                .OrderByDescending(link => link.Id)
+                .Take(count)
+                .ToList();
+
+            return Task.FromResult(page);
+        }
+
+        public Task<bool> DeleteByShortCodeAndOwnerAsync(string shortCode, long ownerId)
+        {
+            DeleteCalls++;
+
+            int removed = _links.RemoveAll(link => link.ShortCode == shortCode && link.OwnerId == ownerId);
+
+            return Task.FromResult(removed > 0);
+        }
+
         public Task<long> GetMaxIdAsync()
         {
             long maxId = _links.Count == 0 ? 0 : _links.Max(link => link.Id);

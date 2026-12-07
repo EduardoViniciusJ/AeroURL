@@ -13,6 +13,8 @@ namespace AeroUrl.Application.Abstractions.Caching
         // Remembers for a short time that the code does not exist.
         Task SetNotFoundAsync(string shortCode);
 
-        Task RemoveAsync(string shortCode);
+        // True when the key is surely gone; false when the cache is down or slow (nothing is thrown).
+        // Deleting a link needs this answer: a key left behind would keep redirecting for hours (T29).
+        Task<bool> RemoveAsync(string shortCode);
     }
 }

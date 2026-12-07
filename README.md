@@ -3,7 +3,7 @@
 API de encurtamento de URLs em .NET 10, construída do zero como estudo de system design, performance, arquitetura e mensageria.
 
 ## Status
-**Em desenvolvimento.** Encurtar, redirecionar, contar cliques, login com Google/GitHub e estatísticas funcionam; tudo roda no Docker Compose atrás do Traefik com 2 instâncias da API.
+**Em desenvolvimento.** Encurtar, redirecionar, contar cliques, login com Google/GitHub, estatísticas e gestão dos próprios links funcionam; tudo roda no Docker Compose atrás do Traefik com 2 instâncias da API.
 
 ## Funcionalidades
 - Login com Google ou GitHub (OAuth).
@@ -11,6 +11,7 @@ API de encurtamento de URLs em .NET 10, construída do zero como estudo de syste
 - Redirecionar (HTTP 307) com cache-aside no Redis e fallback no PostgreSQL.
 - Contar cliques de forma assíncrona com RabbitMQ e um Worker.
 - Consultar o total de cliques de um link próprio.
+- Listar os próprios links (`GET /api/urls`, paginado por cursor) e excluir um deles (`DELETE /api/urls/{code}`), o que também o tira do cache.
 
 ## Stack
 | Camada | Tecnologia |

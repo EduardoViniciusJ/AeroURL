@@ -83,8 +83,9 @@ namespace AeroUrl.IntegrationTests.Cache
         {
             await _cache.SetAsync("remove", "https://example.com");
 
-            await _cache.RemoveAsync("remove");
+            bool removed = await _cache.RemoveAsync("remove");
 
+            Assert.True(removed);
             Assert.Equal(UrlCacheStatus.Miss, (await _cache.GetAsync("remove")).Status);
         }
 
@@ -128,7 +129,9 @@ namespace AeroUrl.IntegrationTests.Cache
                 Assert.Equal(UrlCacheStatus.Unavailable, (await cache.GetAsync("any")).Status);
                 await cache.SetAsync("any", "https://example.com");
                 await cache.SetNotFoundAsync("any");
-                await cache.RemoveAsync("any");
+
+                // Remove is the only one that says it failed: deleting a link depends on it (T29).
+                Assert.False(await cache.RemoveAsync("any"));
             }
         }
 

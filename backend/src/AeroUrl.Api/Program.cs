@@ -1,6 +1,7 @@
 ﻿using AeroUrl.Api.ErrorHandling;
 using AeroUrl.Api.Features.Authentication;
 using AeroUrl.Api.Features.UrlAnalytics;
+using AeroUrl.Api.Features.UrlManagement;
 using AeroUrl.Api.Features.UrlRedirect;
 using AeroUrl.Api.Features.UrlShortening;
 using AeroUrl.Api.Health;
@@ -62,6 +63,7 @@ namespace AeroUrl.Api
             app.MapAuthEndpoints();
             app.MapShortenUrlEndpoint();
             app.MapLinkStatsEndpoint();
+            app.MapMyLinksEndpoints();
             app.MapRedirectEndpoint();
 
             await app.RunAsync();

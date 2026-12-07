@@ -49,8 +49,9 @@ namespace AeroUrl.Infrastructure.Persistence.Configurations
                 .HasConstraintName("fk_short_urls_users")
                 .OnDelete(DeleteBehavior.SetNull);
 
-            builder.HasIndex(shortUrl => shortUrl.OwnerId)
-                .HasDatabaseName("ix_short_urls_owner_id");
+            // Owner first, then id: one index finds the owner's links already in "newest first" order (T29).
+            builder.HasIndex(shortUrl => new { shortUrl.OwnerId, shortUrl.Id })
+                .HasDatabaseName("ix_short_urls_owner_id_id");
 
             // Fast lookup by code and last line of defense against duplicate codes.
             builder.HasIndex(shortUrl => shortUrl.ShortCode)

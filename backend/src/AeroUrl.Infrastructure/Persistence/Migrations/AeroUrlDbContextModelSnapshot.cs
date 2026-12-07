@@ -58,12 +58,12 @@ namespace AeroUrl.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_short_urls");
 
-                    b.HasIndex("OwnerId")
-                        .HasDatabaseName("ix_short_urls_owner_id");
-
                     b.HasIndex("ShortCode")
                         .IsUnique()
                         .HasDatabaseName("ix_short_urls_short_code");
+
+                    b.HasIndex("OwnerId", "Id")
+                        .HasDatabaseName("ix_short_urls_owner_id_id");
 
                     b.ToTable("short_urls", (string)null);
                 });
