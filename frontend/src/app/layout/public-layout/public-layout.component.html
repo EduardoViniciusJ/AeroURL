@@ -1,0 +1,58 @@
+<div class="flex min-h-dvh flex-col">
+  <header class="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-6 py-5">
+    <a routerLink="/" class="flex items-center gap-2 text-lg font-bold tracking-tight">
+      <span class="grid size-8 place-items-center rounded-lg bg-primary text-primary-content">
+        <app-icon name="link" [size]="18" [stroke]="2.25" />
+      </span>
+      AeroURL
+    </a>
+
+    <nav class="flex items-center gap-2" aria-label="Conta">
+      @switch (auth.status()) {
+        @case ('authenticated') {
+          <span class="hidden text-sm text-base-content/70 sm:inline">
+            Olá, <strong class="text-base-content">{{ auth.user()?.name }}</strong>
+          </span>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            [disabled]="loggingOut()"
+            (click)="logout()"
+          >
+            <app-icon name="logout" [size]="16" />
+            Sair
+          </button>
+        }
+        @case ('anonymous') {
+          <div class="dropdown dropdown-end">
+            <button type="button" class="btn btn-sm btn-outline" aria-haspopup="menu">
+              <app-icon name="login" [size]="16" />
+              Entrar
+            </button>
+            <ul
+              class="dropdown-content menu z-10 mt-2 w-56 rounded-box border border-base-300 bg-base-200 p-2 shadow-lg"
+              role="menu"
+            >
+              @for (provider of providers; track provider.id) {
+                <li role="none">
+                  <a role="menuitem" [href]="auth.loginUrl(provider.id)">
+                    <app-icon [name]="provider.id === 'google' ? 'brand-google' : 'brand-github'" />
+                    Entrar com {{ provider.label }}
+                  </a>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      }
+    </nav>
+  </header>
+
+  <main class="flex-1">
+    <router-outlet />
+  </main>
+
+  <footer class="mx-auto w-full max-w-5xl px-6 py-8 text-sm text-base-content/60">
+    AeroURL · projeto de estudo e portfólio
+  </footer>
+</div>

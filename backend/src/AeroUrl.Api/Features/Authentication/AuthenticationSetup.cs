@@ -98,10 +98,14 @@ namespace AeroUrl.Api.Features.Authentication
             return services;
         }
 
-        // The person refused at Google/GitHub or the answer was invalid: 401 without internal details.
+        // Where the browser lands when the login did not finish; the frontend shows a message (T39).
+        public const string LoginFailedPath = "/?login=failed";
+
+        // The person refused at Google/GitHub or the answer was invalid: back to the home page with a fixed flag,
+        // never the error text. Before T39 this was a blank 401 page.
         private static Task HandleRemoteFailureAsync(RemoteFailureContext context)
         {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            context.Response.Redirect(LoginFailedPath);
             context.HandleResponse();
 
             return Task.CompletedTask;

@@ -78,6 +78,19 @@ namespace AeroUrl.IntegrationTests.Api
             }
         }
 
+        [Theory]
+        [InlineData("/signin-github?code=fake&state=forged")]
+        [InlineData("/signin-google?error=access_denied&state=forged")]
+        public async Task ProviderCallback_Fails_RedirectsHomeWithFixedFlag(string callback)
+        {
+            HttpResponseMessage response = await CreateClient().GetAsync(callback);
+
+            // Back to the home page with a fixed flag: no error text from the provider, no session.
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.Equal(AuthenticationSetup.LoginFailedPath, response.Headers.Location?.OriginalString);
+            Assert.DoesNotContain(response.Headers, header => header.Key == "Set-Cookie" && header.Value.Any(value => value.StartsWith(AuthenticationSetup.SessionCookieName)));
+        }
+
         [Fact]
         public async Task Logout_EndsTheSession()
         {
