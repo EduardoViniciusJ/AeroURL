@@ -1,9 +1,17 @@
-# AeroURL
+<p align="center">
+  <img src="frontend/public/favicon.svg" alt="AeroURL icon" width="96">
+</p>
 
-**Short links that redirect fast and count every click.**
-A URL shortener built to stay quick under load: Redis in front of PostgreSQL, clicks counted in the background, and several API instances behind a load balancer.
+<h1 align="center">AeroURL</h1>
 
-[Features](#features) · [How it works](#how-it-works) · [Tech stack](#tech-stack) · [Getting started](#getting-started) · [Your data](#your-data)
+<p align="center">
+  <strong>Short links that redirect fast and count every click.</strong><br>
+  A URL shortener built to stay quick under load: Redis in front of PostgreSQL, clicks counted in the background, and several API instances behind a load balancer.
+</p>
+
+<p align="center">
+  <a href="#features">Features</a> · <a href="#how-it-works">How it works</a> · <a href="#tech-stack">Tech stack</a> · <a href="#getting-started">Getting started</a> · <a href="#your-data">Your data</a>
+</p>
 
 > [!NOTE]
 > Paste a long URL and get a short one, no account needed. Sign in with Google or GitHub to keep your links, see how many people clicked and delete the ones you no longer want.
