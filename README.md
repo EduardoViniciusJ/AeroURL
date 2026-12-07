@@ -86,6 +86,15 @@ Navegador ─HTTPS─► Traefik (:7025) ─► API #1 ┐
 
 A API só confia no IP e no protocolo encaminhados (`X-Forwarded-For`, `X-Forwarded-Proto`) quando a conexão vem da rede listada em `ForwardedHeaders:KnownNetworks`. No Compose é o endereço fixo do Traefik; sem essa configuração, ninguém é confiável.
 
+Saúde da API:
+
+| Endereço | Responde | Quem usa |
+|---|---|---|
+| `/health/live` | `Healthy` se o processo responde; não olha os bancos | O Traefik, a cada 2 s (limite de 1 s): instância que não responde sai do balanceamento em cerca de 3 s e volta sozinha |
+| `/health/ready` | `Healthy` (200) ou `Unhealthy` (503) para PostgreSQL, Redis e RabbitMQ; resultado guardado por 10 s | Pessoas e monitoramento |
+
+Os dois respondem só a palavra, sem detalhes internos. O `/health/live` não olha os bancos de propósito: um banco fora afeta todas as instâncias, e tirá-las do balanceamento só derrubaria o site inteiro.
+
 O aviso `libgssapi_krb5.so.2` no log vem do driver do PostgreSQL procurando Kerberos, que a imagem mínima não tem e o projeto não usa.
 
 ### Desenvolvimento (Api e Worker fora do Docker)

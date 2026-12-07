@@ -3,6 +3,7 @@ using AeroUrl.Api.Features.Authentication;
 using AeroUrl.Api.Features.UrlAnalytics;
 using AeroUrl.Api.Features.UrlRedirect;
 using AeroUrl.Api.Features.UrlShortening;
+using AeroUrl.Api.Health;
 using AeroUrl.Api.Messaging;
 using AeroUrl.Api.Security;
 using AeroUrl.Api.Startup;
@@ -36,6 +37,9 @@ namespace AeroUrl.Api
             // Real client IP and scheme behind Traefik, trusted only from the configured proxy networks (T26).
             builder.Services.AddAeroUrlForwardedHeaders(builder.Configuration);
 
+            // /health/live for Traefik and /health/ready for people and monitoring (T28).
+            builder.Services.AddAeroUrlHealthChecks();
+
             // Every error answer is Problem Details (RFC 9457), without internal details.
             builder.Services.AddProblemDetails();
             builder.Services.AddExceptionHandler<DependencyUnavailableExceptionHandler>();
@@ -54,6 +58,7 @@ namespace AeroUrl.Api
             app.UseAuthorization();
 
             app.MapGet("/", () => "AeroURL is running");
+            app.MapHealthEndpoints();
             app.MapAuthEndpoints();
             app.MapShortenUrlEndpoint();
             app.MapLinkStatsEndpoint();
