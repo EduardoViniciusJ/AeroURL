@@ -5,7 +5,7 @@
   themes: false;
 }
 
-/* AeroURL: the colors of Claude Code. Warm dark background, cream text, terracotta accent. */
+/* AeroURL: warm dark background and cream text from Claude Code, with a blue accent. */
 @plugin 'daisyui/theme' {
   name: 'aerourl';
   default: true;
@@ -15,15 +15,15 @@
   --color-base-200: #1f1e1d;
   --color-base-300: #30302e;
   --color-base-content: #faf9f5;
-  --color-primary: #d97757;
+  --color-primary: #5b9cf6;
   --color-primary-content: #1f1e1d;
   --color-secondary: #c2c0b6;
   --color-secondary-content: #1f1e1d;
-  --color-accent: #e8a283;
+  --color-accent: #93c0ff;
   --color-accent-content: #1f1e1d;
   --color-neutral: #3d3d3a;
   --color-neutral-content: #faf9f5;
-  --color-info: #7aa7d9;
+  --color-info: #67c5d8;
   --color-info-content: #1f1e1d;
   --color-success: #8fbf7a;
   --color-success-content: #1f1e1d;
