@@ -51,6 +51,34 @@ namespace AeroUrl.Infrastructure.Persistence
                 .SingleOrDefaultAsync(shortUrl => shortUrl.ShortCode == shortCode && shortUrl.OwnerId == ownerId);
         }
 
+        // Ids only grow, so "newest first" is "highest id first"; ix_short_urls_owner_id_id serves it in order.
+        public async Task<IReadOnlyList<ShortUrl>> ListByOwnerAsync(long ownerId, long? beforeId, int count)
+        {
+            IQueryable<ShortUrl> query = _context.ShortUrls
+                .AsNoTracking()
+                .Where(shortUrl => shortUrl.OwnerId == ownerId);
+
+            if (beforeId is not null)
+            {
+                query = query.Where(shortUrl => shortUrl.Id < beforeId.Value);
+            }
+
+            return await query
+                .OrderByDescending(shortUrl => shortUrl.Id)
+                .Take(count)
+                .ToListAsync();
+        }
+
+        // A single DELETE with both filters: someone else's link is simply not matched.
+        public async Task<bool> DeleteByShortCodeAndOwnerAsync(string shortCode, long ownerId)
+        {
+            int deleted = await _context.ShortUrls
+                .Where(shortUrl => shortUrl.ShortCode == shortCode && shortUrl.OwnerId == ownerId)
+                .ExecuteDeleteAsync();
+
+            return deleted > 0;
+        }
+
         public async Task<long> GetMaxIdAsync()
         {
             // The cast to long? makes MAX return null on an empty table instead of throwing.

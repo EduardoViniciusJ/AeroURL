@@ -75,17 +75,21 @@ namespace AeroUrl.Infrastructure.Cache
             await WriteAsync(shortCode, NotFoundMark, _options.NotFoundTimeToLive);
         }
 
-        public async Task RemoveAsync(string shortCode)
+        public async Task<bool> RemoveAsync(string shortCode)
         {
             try
             {
                 IDatabase database = _redis.GetDatabase();
 
                 await database.KeyDeleteAsync(BuildKey(shortCode)).WaitAsync(_options.OperationTimeout);
+
+                return true;
             }
             catch (Exception exception) when (IsCacheFailure(exception))
             {
                 LogFailure("remove", exception);
+
+                return false;
             }
         }
 

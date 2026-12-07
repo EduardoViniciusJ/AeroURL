@@ -49,11 +49,20 @@ namespace AeroUrl.UnitTests.Fakes
             return Task.CompletedTask;
         }
 
-        public Task RemoveAsync(string shortCode)
+        public int RemoveCalls { get; private set; }
+
+        public Task<bool> RemoveAsync(string shortCode)
         {
+            RemoveCalls++;
+
+            if (IsUnavailable)
+            {
+                return Task.FromResult(false);
+            }
+
             _entries.Remove(shortCode);
 
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public bool IsMarkedNotFound(string shortCode)
