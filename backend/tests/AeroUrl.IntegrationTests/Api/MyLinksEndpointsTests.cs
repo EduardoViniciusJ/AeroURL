@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
+using AeroUrl.Api.Security;
+
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace AeroUrl.IntegrationTests.Api
@@ -204,6 +206,9 @@ namespace AeroUrl.IntegrationTests.Api
                 $"{TestSignInStartupFilter.Path}?provider=github&id={providerUserId}&name={Uri.EscapeDataString(name)}",
                 null);
             response.EnsureSuccessStatusCode();
+
+            // What the frontend sends on every call: changes with a session need it (T35).
+            client.DefaultRequestHeaders.Add(CsrfHeaderExtensions.HeaderName, CsrfHeaderExtensions.HeaderValue);
 
             return client;
         }
