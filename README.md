@@ -108,6 +108,20 @@ dotnet run --project backend/src/AeroUrl.Worker
 ```
 O Traefik e o `dotnet run` com o perfil `https` usam a mesma porta (7025): rode um de cada vez.
 
+## Frontend
+
+Angular 22 + Tailwind 4 + daisyUI 5 em `frontend/` (detalhes em [frontend/README.md](frontend/README.md)). Com a API no Docker:
+
+```powershell
+cd frontend
+npm install
+npm start
+```
+
+Abre em `http://localhost:4200`; as chamadas a `/api` vão para `https://localhost:7025` pelo proxy do `ng serve`.
+
+No Docker Compose o front já vem junto (serviço `web`, nginx sem root): `https://localhost:7025/` abre o site, e o Traefik manda as telas para o front e o resto (`/api`, `/signin-*`, `/health`, códigos curtos) para a API. O login com Google/GitHub funciona por esse endereço, que é o cadastrado nos provedores.
+
 ## Como testar
 ```bash
 dotnet test backend
