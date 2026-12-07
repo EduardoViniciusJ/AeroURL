@@ -166,6 +166,7 @@ namespace AeroUrl.IntegrationTests.Api
 
             Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
             Assert.Equal("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());
+            Assert.True(response.Headers.CacheControl?.NoStore);
             Assert.False(response.Headers.Contains("Server"));
         }
 

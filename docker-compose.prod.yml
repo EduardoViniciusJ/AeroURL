@@ -1,0 +1,149 @@
+name: aerourl
+
+# Production on a VPS with Dokploy (T42). The frontend lives on Vercel (frontend/vercel.json); Vercel forwards
+# /api, /signin-* and short codes here with the X-Origin-Secret header. Dokploy's own Traefik receives the
+# traffic, gets the HTTPS certificate from Let's Encrypt and spreads requests over the Api instances.
+# Differences from docker-compose.yml: no Traefik and no frontend of our own, no published ports,
+# and the Api accepts only requests that carry the secret (EdgeProxy).
+# Every value comes from the Environment tab in Dokploy, never from this file.
+
+x-postgres-connection: &postgres-connection "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+x-rabbitmq-connection: &rabbitmq-connection "amqp://${RABBITMQ_DEFAULT_USER}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672/"
+
+services:
+  # Applies the EF Core migrations once and exits; the Api and the Worker start only after it succeeds.
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: src/AeroUrl.Api/Dockerfile
+      target: migrations
+    environment:
+      ConnectionStrings__Postgres: *postgres-connection
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: src/AeroUrl.Api/Dockerfile
+      target: api
+    deploy:
+      replicas: 2
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__Postgres: *postgres-connection
+      ConnectionStrings__Redis: "redis:6379"
+      ConnectionStrings__RabbitMq: *rabbitmq-connection
+      # The address people see (the Vercel domain): short links, the OAuth return and the request host.
+      PublicBaseUrl: ${PUBLIC_BASE_URL}
+      # Only requests through Vercel; /health/live stays open for Traefik's health check.
+      EdgeProxy__Secret: ${ORIGIN_SECRET}
+      # Header with the visitor IP, read only after the secret matched. Empty until measured in production:
+      # Traefik replaces X-Forwarded-For and X-Real-Ip, so without it every visitor shares one rate limit.
+      EdgeProxy__ClientIpHeader: ${EDGE_CLIENT_IP_HEADER:-}
+      ShortCode__Alphabet: ${SHORTCODE_ALPHABET}
+      RateLimit__KeySecret: ${RATE_LIMIT_KEY_SECRET}
+      Authentication__Google__ClientId: ${GOOGLE_CLIENT_ID}
+      Authentication__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET}
+      Authentication__GitHub__ClientId: ${GITHUB_CLIENT_ID}
+      Authentication__GitHub__ClientSecret: ${GITHUB_CLIENT_SECRET}
+      # The same certificate in every instance: a cookie made by one is read by the other.
+      DataProtection__Certificate: ${DATA_PROTECTION_CERTIFICATE}
+      DataProtection__CertificatePassword: ${DATA_PROTECTION_CERTIFICATE_PASSWORD}
+    networks:
+      - default
+      - dokploy-network
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      # Plain HTTP only redirects to HTTPS.
+      - traefik.http.routers.aerourl-api-http.rule=Host(`${API_DOMAIN}`)
+      - traefik.http.routers.aerourl-api-http.entrypoints=web
+      - traefik.http.routers.aerourl-api-http.middlewares=aerourl-https
+      - traefik.http.middlewares.aerourl-https.redirectscheme.scheme=https
+      - traefik.http.routers.aerourl-api.rule=Host(`${API_DOMAIN}`)
+      - traefik.http.routers.aerourl-api.entrypoints=websecure
+      - traefik.http.routers.aerourl-api.tls.certresolver=letsencrypt
+      - traefik.http.routers.aerourl-api.middlewares=aerourl-retry
+      - traefik.http.services.aerourl-api.loadbalancer.server.port=8080
+      # Same health check as locally (T28): a hung instance leaves the balancing in about 3 s.
+      - traefik.http.services.aerourl-api.loadbalancer.healthcheck.path=/health/live
+      - traefik.http.services.aerourl-api.loadbalancer.healthcheck.interval=2s
+      - traefik.http.services.aerourl-api.loadbalancer.healthcheck.timeout=1s
+      - traefik.http.middlewares.aerourl-retry.retry.attempts=2
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: src/AeroUrl.Worker/Dockerfile
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__Postgres: *postgres-connection
+      ConnectionStrings__RabbitMq: *rabbitmq-connection
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
+  # No "ports" below: the databases are reachable only inside this Compose network.
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy volatile-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    restart: unless-stopped
+    hostname: aerourl-rabbitmq
+    environment:
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_DEFAULT_USER}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASS}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+networks:
+  # Created by Dokploy; its Traefik reaches the Api through it.
+  dokploy-network:
+    external: true
+
+volumes:
+  postgres_data:
+  redis_data:
+  rabbitmq_data:
