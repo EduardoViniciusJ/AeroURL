@@ -1,158 +1,148 @@
 # AeroURL
 
-API de encurtamento de URLs em .NET 10, construída do zero como estudo de system design, performance, arquitetura e mensageria.
+**Short links that redirect fast and count every click.**
+A URL shortener built to stay quick under load: Redis in front of PostgreSQL, clicks counted in the background, and several API instances behind a load balancer.
 
-## Status
-**Em desenvolvimento.** Encurtar, redirecionar, contar cliques, login com Google/GitHub, estatísticas e gestão dos próprios links funcionam; tudo roda no Docker Compose atrás do Traefik com 2 instâncias da API.
+[Features](#features) · [How it works](#how-it-works) · [Tech stack](#tech-stack) · [Getting started](#getting-started) · [Your data](#your-data)
 
-## Funcionalidades
-- Login com Google ou GitHub (OAuth).
-- Encurtar uma URL: ID atômico (Redis `INCR`), embaralhado e codificado em Base62.
-- Redirecionar (HTTP 307) com cache-aside no Redis e fallback no PostgreSQL.
-- Contar cliques de forma assíncrona com RabbitMQ e um Worker.
-- Consultar o total de cliques de um link próprio.
-- Listar os próprios links (`GET /api/urls`, paginado por cursor) e excluir um deles (`DELETE /api/urls/{code}`), o que também o tira do cache.
+> [!NOTE]
+> Paste a long URL and get a short one, no account needed. Sign in with Google or GitHub to keep your links, see how many people clicked and delete the ones you no longer want.
 
-## Stack
-| Camada | Tecnologia |
+## Features
+
+- **Shorten without an account:** paste a URL and copy the short link. Limited to 10 links per minute per visitor.
+- **Fast redirects:** the short link answers from the Redis cache; PostgreSQL is only asked on a cache miss.
+- **Click counting that never slows the redirect:** each click becomes an event on RabbitMQ and a separate worker counts it.
+- **Your links, in one place:** sign in with Google or GitHub to list your links (newest first), see clicks and the last click, copy and delete.
+- **Deleting is immediate:** a deleted link leaves the cache at the same moment, so it stops redirecting right away.
+- **Built to run on more than one server:** two API instances behind Traefik, with health checks that take a stuck instance out of rotation in about 3 seconds.
+
+## How it works
+
+```
+                         ┌──────────────► Angular (nginx)      screens: /, /app/*
+Browser ──HTTPS──► Traefik
+                         └──round robin─► API #1 ┐             everything else: /{code}, /api/*
+                                          API #2 ┴─► Redis ──► PostgreSQL
+                                                       │
+                                                       └─► RabbitMQ ──► Worker ──► PostgreSQL
+```
+
+### Creating a short link
+1. Redis `INCR` hands out the next id. It is atomic, so two API instances never get the same number.
+2. [Sqids](https://sqids.org) turns the id into a code like `k3G7Qa` with a private alphabet: codes are short and do not reveal how many links exist.
+3. The link is saved in PostgreSQL. A unique index on the code is the last guard against duplicates.
+
+### Redirecting (cache-aside)
+1. Look up the code in Redis.
+   - **Found:** redirect (HTTP 307) and renew the 24-hour time to live.
+   - **Known as missing:** answer 404 without touching the database. Unknown codes are remembered for 1 minute, so random guesses cannot flood PostgreSQL.
+   - **Not in the cache:** read PostgreSQL, store the answer in Redis, then redirect.
+2. If Redis is slow or down (more than 500 ms), the API skips it and reads PostgreSQL directly: redirects keep working without the cache.
+
+### Counting clicks
+The redirect only drops a click event in an in-memory queue and answers at once. A background service publishes it to RabbitMQ, and the **Worker** adds it to the link's total. Each event has an id, so a message delivered twice is counted once.
+
+### Deleting a link
+Remove from Redis, delete in PostgreSQL, then remove from Redis again (in case a redirect cached the link in between). If Redis cannot confirm the removal, nothing is deleted and the API asks to try again: a link deleted in the database but still in the cache would keep working for up to 24 hours.
+
+### Security
+- Sessions live in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie; JavaScript never sees them.
+- Every write made with a session needs the `X-Requested-With` header. Together with no CORS, another site cannot make your browser create or delete links.
+- Rate limit per IP, kept in Redis so it holds across instances. The IP is hashed with a secret key and never stored.
+- A strict Content Security Policy on the frontend: no inline scripts.
+- Errors follow [Problem Details](https://www.rfc-editor.org/rfc/rfc9457) with fixed texts: no stack traces, no echo of the input, never the internal id.
+- Only `http` and `https` destinations; private network addresses and links to the shortener itself are refused.
+
+## Tech stack
+
+| Layer | Technologies |
 |---|---|
-| API | .NET 10, ASP.NET Core Minimal APIs |
-| Banco | PostgreSQL com EF Core |
-| Cache e IDs | Redis |
-| Mensageria | RabbitMQ |
-| Proxy reverso e load balancer | Traefik (o mesmo que o Dokploy usa) |
-| Testes | xUnit, Testcontainers, BenchmarkDotNet |
+| API | .NET 10 · ASP.NET Core Minimal APIs · Clean Architecture |
+| Worker | .NET 10 Worker Service |
+| Database | PostgreSQL 17 · EF Core |
+| Cache, ids and rate limit | Redis (StackExchange.Redis) |
+| Messaging | RabbitMQ |
+| Frontend | Angular 22 · Tailwind CSS 4 · daisyUI 5 |
+| Reverse proxy and load balancer | Traefik 3 |
+| Containers | Docker Compose · chiseled .NET images · unprivileged nginx |
+| Tests | xUnit · Testcontainers (real PostgreSQL, Redis and RabbitMQ) · Vitest |
 | CI | GitHub Actions |
 
-## Pré-requisitos
-- .NET SDK 10
-- Docker com Docker Compose
-- Credenciais OAuth de um app no Google e de um no GitHub (para o login)
+## Getting started
 
-## Configuração
-Há dois jeitos de rodar, e cada um lê os segredos de um lugar. **Nenhum segredo vai para o repositório.**
-
-| Jeito | Segredos em |
-|---|---|
-| Tudo no Docker (`docker compose up`) | `.env`, copiado de `.env.example` (os nomes estão lá, os valores não) |
-| Api e Worker com `dotnet run` | user-secrets, abaixo |
-
-As senhas do PostgreSQL e do RabbitMQ não podem ter `:` `@` `/` `?` `#`, porque entram dentro de endereços de conexão.
-
-Segredos da Api no user-secrets:
+You need Docker with Docker Compose, plus an OAuth app on Google and one on GitHub for the login.
 
 ```bash
-cd backend/src/AeroUrl.Api
-dotnet user-secrets set "ConnectionStrings:Postgres" "Host=127.0.0.1;Port=5435;Database=...;Username=...;Password=..."
-dotnet user-secrets set "ShortCode:Alphabet" "<alfabeto próprio, embaralhado, sem repetir caracteres>"
-dotnet user-secrets set "RateLimit:KeySecret" "<texto aleatório com 32 caracteres ou mais>"
-dotnet user-secrets set "ConnectionStrings:RabbitMq" "amqp://<usuário>:<senha>@127.0.0.1:5672/"
-dotnet user-secrets set "Authentication:Google:ClientId" "<client id do Google>"
-dotnet user-secrets set "Authentication:Google:ClientSecret" "<client secret do Google>"
-dotnet user-secrets set "Authentication:GitHub:ClientId" "<client id do GitHub>"
-dotnet user-secrets set "Authentication:GitHub:ClientSecret" "<client secret do GitHub>"
-dotnet user-secrets set "DataProtection:Certificate" "<PFX em base64 que criptografa as chaves do cookie>"
-dotnet user-secrets set "DataProtection:CertificatePassword" "<senha do PFX>"
-```
-
-O login usa o perfil `https` (`https://localhost:7025`); as URLs de retorno cadastradas nos provedores são `https://localhost:7025/signin-google` e `https://localhost:7025/signin-github`.
-
-O Worker (`backend/src/AeroUrl.Worker`) tem os próprios user-secrets, só com o que ele usa:
-
-```powershell
-dotnet user-secrets set "ConnectionStrings:Postgres" "Host=127.0.0.1;Port=5435;Database=...;Username=...;Password=..."
-dotnet user-secrets set "ConnectionStrings:RabbitMq" "amqp://<usuário>:<senha>@127.0.0.1:5672/"
-```
-
-| Chave | Para quê |
-|---|---|
-| `ConnectionStrings:Postgres` | Conexão com o PostgreSQL |
-| `ShortCode:Alphabet` | Alfabeto do Sqids; nunca pode mudar depois de criar links |
-| `RateLimit:KeySecret` | Chave do HMAC que embaralha o IP no rate limit; o IP nunca é gravado |
-
-Sem qualquer uma delas, a Api não sobe e diz qual falta.
-
-## Como executar
-
-### Tudo no Docker (como em produção)
-```bash
+git clone https://github.com/EduardoViniciusJ/AeroURL.git
+cd AeroURL
+cp .env.example .env    # fill in the values
 docker compose up -d --build
 ```
-Sobe o Traefik, aplica as migrations (serviço `migrate`, que roda uma vez e termina), 2 instâncias da API, o Worker, o PostgreSQL, o Redis e o RabbitMQ. Acesse `https://localhost:7025`: o certificado local é autoassinado, então o navegador avisa na primeira vez. A API não tem porta própria; só o Traefik recebe tráfego.
+
+Open `https://localhost:7025`. The local certificate is self-signed, so the browser warns the first time.
+
+Compose starts Traefik, runs the database migrations once, then two API instances, the Worker, the frontend, PostgreSQL, Redis and RabbitMQ. Only Traefik is exposed.
+
+In the Google and GitHub OAuth apps, register these callback URLs:
 
 ```
-Navegador ─HTTPS─► Traefik (:7025) ─► API #1 ┐
-                   round robin     └► API #2 ┴─► PostgreSQL, Redis, RabbitMQ ─► Worker
+https://localhost:7025/signin-google
+https://localhost:7025/signin-github
 ```
 
-A API só confia no IP e no protocolo encaminhados (`X-Forwarded-For`, `X-Forwarded-Proto`) quando a conexão vem da rede listada em `ForwardedHeaders:KnownNetworks`. No Compose é o endereço fixo do Traefik; sem essa configuração, ninguém é confiável.
+### Configuration
 
-Saúde da API:
+All secrets come from `.env` (see [.env.example](.env.example)); nothing secret is in the repository.
 
-| Endereço | Responde | Quem usa |
-|---|---|---|
-| `/health/live` | `Healthy` se o processo responde; não olha os bancos | O Traefik, a cada 2 s (limite de 1 s): instância que não responde sai do balanceamento em cerca de 3 s e volta sozinha |
-| `/health/ready` | `Healthy` (200) ou `Unhealthy` (503) para PostgreSQL, Redis e RabbitMQ; resultado guardado por 10 s | Pessoas e monitoramento |
-
-Os dois respondem só a palavra, sem detalhes internos.
-
-Proteção contra CSRF: com sessão, todo `POST`, `PUT`, `PATCH` e `DELETE` precisa do cabeçalho `X-Requested-With: XMLHttpRequest` (sem ele, 403). Pedidos anônimos não precisam. O `/health/live` não olha os bancos de propósito: um banco fora afeta todas as instâncias, e tirá-las do balanceamento só derrubaria o site inteiro.
-
-O aviso `libgssapi_krb5.so.2` no log vem do driver do PostgreSQL procurando Kerberos, que a imagem mínima não tem e o projeto não usa.
-
-### Desenvolvimento (Api e Worker fora do Docker)
-```bash
-docker compose up -d postgres redis rabbitmq
-dotnet run --project backend/src/AeroUrl.Api --launch-profile https
-dotnet run --project backend/src/AeroUrl.Worker
-```
-O Traefik e o `dotnet run` com o perfil `https` usam a mesma porta (7025): rode um de cada vez.
-
-## Frontend
-
-Angular 22 + Tailwind 4 + daisyUI 5 em `frontend/` (detalhes em [frontend/README.md](frontend/README.md)). Com a API no Docker:
-
-```powershell
-cd frontend
-npm install
-npm start
-```
-
-Abre em `http://localhost:4200`; as chamadas a `/api` vão para `https://localhost:7025` pelo proxy do `ng serve`.
-
-No Docker Compose o front já vem junto (serviço `web`, nginx sem root): `https://localhost:7025/` abre o site, e o Traefik manda as telas para o front e o resto (`/api`, `/signin-*`, `/health`, códigos curtos) para a API. O login com Google/GitHub funciona por esse endereço, que é o cadastrado nos provedores.
-
-## Como testar
-```bash
-dotnet test backend
-```
-Os testes de integração sobem PostgreSQL, Redis e RabbitMQ reais com Testcontainers, então o Docker precisa estar rodando.
-
-## Estrutura de pastas
-```
-AeroURL/
-├── docker-compose.yml
-├── backend/
-│   ├── src/
-│   │   ├── AeroUrl.Domain/          entidades e regras
-│   │   ├── AeroUrl.Application/     use cases e interfaces
-│   │   ├── AeroUrl.Infrastructure/  PostgreSQL, Redis, RabbitMQ
-│   │   ├── AeroUrl.Api/             endpoints por feature (Dockerfile da API e das migrations)
-│   │   └── AeroUrl.Worker/          consumidor de eventos de clique (Dockerfile)
-│   └── tests/
-│       ├── AeroUrl.UnitTests/
-│       └── AeroUrl.IntegrationTests/
-└── frontend/                        interface web (planejada, T34)
-```
-
-## Documentação
-| Documento | Conteúdo |
+| Variable | Purpose |
 |---|---|
-| [BRIEF.md](BRIEF.md) | Resumo de 1 página |
-| [PRD.md](PRD.md) | Requisitos, arquitetura e modelo de dados |
-| [SCOPE.md](SCOPE.md) | Escopo, decisões e hipóteses |
-| [TASKS.md](TASKS.md) | Plano de execução e registro de validações |
-| [AGENTS.md](AGENTS.md) | Regras para agentes de IA |
+| `POSTGRES_*`, `RABBITMQ_DEFAULT_*` | Database and broker credentials (no `:` `@` `/` `?` `#` in passwords) |
+| `SHORTCODE_ALPHABET` | Private Sqids alphabet. **Never change it after links exist**, or old codes stop working |
+| `RATE_LIMIT_KEY_SECRET` | Key that hashes visitor IPs for the rate limit (32+ characters) |
+| `GOOGLE_*`, `GITHUB_*` | OAuth client id and secret |
+| `DATA_PROTECTION_CERTIFICATE*` | Base64 PFX and its password: every API instance must read the same session cookie |
 
-## Licença
-Não definida.
+### Development commands
+
+| Command | What it does |
+|---|---|
+| `docker compose up -d postgres redis rabbitmq` | Starts only the dependencies |
+| `dotnet run --project backend/src/AeroUrl.Api --launch-profile https` | Runs the API on `https://localhost:7025` (stop Traefik first, same port) |
+| `dotnet run --project backend/src/AeroUrl.Worker` | Runs the click counter |
+| `dotnet test backend` | Unit and integration tests (Docker must be running) |
+| `npm --prefix frontend start` | Frontend on `http://localhost:4200`, proxying `/api` to the API |
+| `npm --prefix frontend test` | Frontend tests |
+
+For `dotnet run`, the API and the Worker read the same settings from user-secrets (`ConnectionStrings:Postgres`, `ShortCode:Alphabet`, and so on).
+
+### Health checks
+
+| Endpoint | Checks | Used by |
+|---|---|---|
+| `/health/live` | Only that the process answers | Traefik, every 2 seconds |
+| `/health/ready` | PostgreSQL, Redis and RabbitMQ (result cached for 10 seconds) | Monitoring |
+
+Traefik uses only `/health/live` on purpose: a database outage hits every instance at once, and taking them all out would bring the whole site down.
+
+## Project layout
+
+```
+backend/src/
+  AeroUrl.Domain/          entities and rules
+  AeroUrl.Application/     use cases and the interfaces they need
+  AeroUrl.Infrastructure/  PostgreSQL, Redis, RabbitMQ, Sqids
+  AeroUrl.Api/             HTTP endpoints, grouped by feature
+  AeroUrl.Worker/          click counter
+backend/tests/             unit and integration tests
+frontend/                  Angular app (core, layout, shared, features)
+docker-compose.yml         the whole stack behind Traefik
+```
+
+## Your data
+
+- **Anonymous links** have no owner and cannot be listed or deleted by anyone.
+- **Signed-in users:** only the display name and the account id from Google or GitHub are kept; no email, no password.
+- **Clicks:** only a total and the time of the last click per link. No IP, browser, country or referrer is stored.
+- **Rate limit:** the visitor IP is hashed with a secret key and kept in Redis for one minute, never in the database.
+- **Logs** never contain full URLs or personal data.
