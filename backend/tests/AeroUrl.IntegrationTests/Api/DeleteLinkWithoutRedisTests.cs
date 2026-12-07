@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 
+using AeroUrl.Api.Security;
 using AeroUrl.Application.Abstractions.ShortCodes;
 using AeroUrl.Domain.Entities;
 using AeroUrl.Infrastructure.Persistence;
@@ -61,6 +62,9 @@ namespace AeroUrl.IntegrationTests.Api
                 $"{TestSignInStartupFilter.Path}?provider=github&id={providerUserId}&name={Uri.EscapeDataString(name)}",
                 null);
             response.EnsureSuccessStatusCode();
+
+            // What the frontend sends on every call: changes with a session need it (T35).
+            client.DefaultRequestHeaders.Add(CsrfHeaderExtensions.HeaderName, CsrfHeaderExtensions.HeaderValue);
 
             return client;
         }

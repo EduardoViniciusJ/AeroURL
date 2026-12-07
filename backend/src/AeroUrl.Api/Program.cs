@@ -56,6 +56,7 @@ namespace AeroUrl.Api
             app.UseSecurityHeaders();
             app.UseRequestBodyLimit(MaxRequestBodyBytes);
             app.UseAuthentication();
+            app.UseCsrfHeaderCheck();
             app.UseAuthorization();
 
             app.MapGet("/", () => "AeroURL is running");

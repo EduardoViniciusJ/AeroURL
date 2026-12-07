@@ -94,7 +94,9 @@ Saúde da API:
 | `/health/live` | `Healthy` se o processo responde; não olha os bancos | O Traefik, a cada 2 s (limite de 1 s): instância que não responde sai do balanceamento em cerca de 3 s e volta sozinha |
 | `/health/ready` | `Healthy` (200) ou `Unhealthy` (503) para PostgreSQL, Redis e RabbitMQ; resultado guardado por 10 s | Pessoas e monitoramento |
 
-Os dois respondem só a palavra, sem detalhes internos. O `/health/live` não olha os bancos de propósito: um banco fora afeta todas as instâncias, e tirá-las do balanceamento só derrubaria o site inteiro.
+Os dois respondem só a palavra, sem detalhes internos.
+
+Proteção contra CSRF: com sessão, todo `POST`, `PUT`, `PATCH` e `DELETE` precisa do cabeçalho `X-Requested-With: XMLHttpRequest` (sem ele, 403). Pedidos anônimos não precisam. O `/health/live` não olha os bancos de propósito: um banco fora afeta todas as instâncias, e tirá-las do balanceamento só derrubaria o site inteiro.
 
 O aviso `libgssapi_krb5.so.2` no log vem do driver do PostgreSQL procurando Kerberos, que a imagem mínima não tem e o projeto não usa.
 

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 
 using AeroUrl.Api.Features.Authentication;
+using AeroUrl.Api.Security;
 using AeroUrl.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -83,6 +84,8 @@ namespace AeroUrl.IntegrationTests.Api
             HttpClient client = CreateClient();
             await client.PostAsync(SignInPath("github", "1003", "Carla"), null);
 
+            client.DefaultRequestHeaders.Add(CsrfHeaderExtensions.HeaderName, CsrfHeaderExtensions.HeaderValue);
+
             HttpResponseMessage logout = await client.PostAsync("/api/auth/logout", null);
             HttpResponseMessage me = await client.GetAsync("/api/auth/me");
 
@@ -113,6 +116,7 @@ namespace AeroUrl.IntegrationTests.Api
         {
             HttpClient loggedIn = CreateClient();
             await loggedIn.PostAsync(SignInPath("github", "1005", "Eva"), null);
+            loggedIn.DefaultRequestHeaders.Add(CsrfHeaderExtensions.HeaderName, CsrfHeaderExtensions.HeaderValue);
 
             string ownedCode = await ShortenAsync(loggedIn, "https://example.com/owned");
             string anonymousCode = await ShortenAsync(CreateClient(), "https://example.com/anonymous");
